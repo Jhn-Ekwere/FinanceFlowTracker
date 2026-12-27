@@ -1,0 +1,314 @@
+import type {
+  AllocationRule,
+  BudgetPlan,
+  BudgetSummary,
+  CurrencyCode,
+  CurrencyConfig,
+  EssentialExpense,
+  ExpensePaymentRecord,
+  PaymentCycle,
+  PaymentStatus,
+} from '../types/finance';
+
+export const CURRENCIES: Record<CurrencyCode, CurrencyConfig> = {
+  NGN: { code: 'NGN', symbol: '₦', name: 'Nigerian Naira', locale: 'en-NG' },
+  USD: { code: 'USD', symbol: '$', name: 'US Dollar', locale: 'en-US' },
+  GBP: { code: 'GBP', symbol: '£', name: 'British Pound', locale: 'en-GB' },
+  EUR: { code: 'EUR', symbol: '€', name: 'Euro', locale: 'de-DE' },
+  GHS: { code: 'GHS', symbol: '₵', name: 'Ghanaian Cedi', locale: 'en-GH' },
+  KES: { code: 'KES', symbol: 'KSh ', name: 'Kenyan Shilling', locale: 'en-KE' },
+  ZAR: { code: 'ZAR', symbol: 'R', name: 'South African Rand', locale: 'en-ZA' },
+  CAD: { code: 'CAD', symbol: 'C$', name: 'Canadian Dollar', locale: 'en-CA' },
+};
+
+export const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+export const MONTH_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+export function generateId(prefix = 'id'): string {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function formatCurrency(amount: number, currency: CurrencyCode = 'NGN', compact = false): string {
+  const cfg = CURRENCIES[currency] || CURRENCIES.NGN;
+  const abs = Math.abs(amount);
+  const sign = amount < 0 ? '-' : '';
+
+  if (compact && abs >= 1_000_000) {
+    return `${sign}${cfg.symbol}${(abs / 1_000_000).toFixed(2)}M`;
+  }
+  if (compact && abs >= 10_000) {
+    return `${sign}${cfg.symbol}${(abs / 1_000).toFixed(1)}k`;
+  }
+
+  const formatted = new Intl.NumberFormat('en-US', {
+    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+  }).format(Math.round(abs));
+
+  return `${sign}${cfg.symbol}${formatted}`;
+}
+
+export function calculateRuleAmount(
+  rule: AllocationRule,
+  grossSalary: number,
+  netSalary: number,
+  totalIncome: number
+): number {
+  switch (rule.mode) {
+    case 'percent_net':
+      return Math.round((netSalary * rule.value) / 100);
+    case 'percent_gross':
+      return Math.round((grossSalary * rule.value) / 100);
+    case 'percent_total':
+      return Math.round((totalIncome * rule.value) / 100);
+    case 'fixed':
+    default:
+      return Math.round(rule.value);
+  }
+}
+
+export function describeRule(rule: AllocationRule, currency: CurrencyCode): string {
+  switch (rule.mode) {
+    case 'percent_net':
+      return `${rule.value}% of net salary`;
+    case 'percent_gross':
+      return `${rule.value}% of gross salary`;
+    case 'percent_total':
+      return `${rule.value}% of total income`;
+    case 'fixed':
+      return `Fixed ${formatCurrency(rule.value, currency)}`;
+  }
+}
+
+export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths = 3): BudgetSummary {
+  const grossSalary = budget.incomeItems
+    .filter((i) => i.type === 'gross')
+    .reduce((sum, i) => sum + i.amount, 0);
+
+  const statutoryDeductions = budget.incomeItems
+    .filter((i) => i.type === 'deduction')
+    .reduce((sum, i) => sum + i.amount, 0);
+
+  const netSalary = Math.max(0, grossSalary - statutoryDeductions);
+
+  const allowancesAndExtra = budget.incomeItems
+    .filter((i) => i.type === 'allowance' || i.type === 'extra')
+    .reduce((sum, i) => sum + i.amount, 0);
+
+  const totalIncome = netSalary + allowancesAndExtra;
+
+  const totalEssentials = budget.essentialExpenses.reduce((sum, e) => sum + e.amount, 0);
+
+  const savingsAmount = calculateRuleAmount(budget.savingsRule, grossSalary, netSalary, totalIncome);
+  const investmentsAmount = calculateRuleAmount(budget.investmentsRule, grossSalary, netSalary, totalIncome);
+  const freeSpendingAmount = calculateRuleAmount(budget.freeSpendingRule, grossSalary, netSalary, totalIncome);
+
+  const totalPlannedAllocations = savingsAmount + investmentsAmount + freeSpendingAmount;
+  const totalOutflows = totalEssentials + totalPlannedAllocations;
+  const remainingBalance = totalIncome - totalOutflows;
+
+  const monthlyWealthBuilding = savingsAmount + investmentsAmount;
+  const annualSavings = savingsAmount * 12;
+  const annualInvestments = investmentsAmount * 12;
+  const annualWealthBuilding = monthlyWealthBuilding * 12;
+
+  const emergencyGoal = budget.savingsGoals.find((g) => g.isEmergencyFund);
+  const emergencyFundTarget = emergencyGoal?.targetAmount || totalEssentials * emergencyFundMonths;
+  const emergencyFundCurrent = emergencyGoal?.currentAmount || 0;
+
+  const freeSpendingUsed = budget.freeSpendingLogs.reduce((sum, l) => sum + l.amount, 0);
+  const freeSpendingLeft = freeSpendingAmount - freeSpendingUsed;
+
+  const remainingAllocatedTotal = budget.remainingAllocations.reduce((sum, r) => sum + r.amount, 0);
+  const remainingUnallocated = remainingBalance - remainingAllocatedTotal;
+
+  return {
+    grossSalary,
+    statutoryDeductions,
+    netSalary,
+    allowancesAndExtra,
+    totalIncome,
+    totalEssentials,
+    savingsAmount,
+    investmentsAmount,
+    freeSpendingAmount,
+    totalPlannedAllocations,
+    totalOutflows,
+    remainingBalance,
+    monthlyWealthBuilding,
+    annualSavings,
+    annualInvestments,
+    annualWealthBuilding,
+    emergencyFundTarget,
+    emergencyFundCurrent,
+    freeSpendingUsed,
+    freeSpendingLeft,
+    remainingAllocatedTotal,
+    remainingUnallocated,
+  };
+}
+
+export function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+export function getDaysInMonth(year: number, month: number): number {
+  return new Date(year, month, 0).getDate();
+}
+
+export function toISODate(year: number, month: number, day: number): string {
+  const maxDay = getDaysInMonth(year, month);
+  const clamped = Math.min(Math.max(1, day), maxDay);
+  return `${year}-${pad2(month)}-${pad2(clamped)}`;
+}
+
+export function getTodayISO(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+}
+
+export function formatShortDate(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const parts = iso.split('-');
+  if (parts.length !== 3) return iso;
+  const monthIdx = parseInt(parts[1], 10) - 1;
+  const day = parseInt(parts[2], 10);
+  if (monthIdx < 0 || monthIdx > 11 || isNaN(day)) return iso;
+  return `${MONTH_SHORT[monthIdx]} ${day}`;
+}
+
+export function formatPeriodRange(startIso: string, endIso: string): string {
+  if (!startIso || !endIso) return '—';
+  const s = startIso.split('-');
+  const e = endIso.split('-');
+  if (s.length !== 3 || e.length !== 3) return `${startIso} – ${endIso}`;
+  const sM = parseInt(s[1], 10) - 1;
+  const sD = parseInt(s[2], 10);
+  const eM = parseInt(e[1], 10) - 1;
+  const eD = parseInt(e[2], 10);
+
+  if (s[0] === e[0] && sM === eM) {
+    return `${MONTH_SHORT[sM]} ${sD}–${eD}`;
+  }
+  return `${MONTH_SHORT[sM]} ${sD} – ${MONTH_SHORT[eM]} ${eD}`;
+}
+
+export function getEffectivePaymentStatus(record: ExpensePaymentRecord, referenceDate = getTodayISO()): PaymentStatus {
+  if (record.status === 'paid') return 'paid';
+  if (record.dueDate && record.dueDate < referenceDate) return 'overdue';
+  return 'pending';
+}
+
+export function buildPaymentCycleFromBudget(
+  budget: Pick<BudgetPlan, 'essentialExpenses' | 'currency'>,
+  summary: BudgetSummary,
+  year: number,
+  month: number
+): PaymentCycle {
+  const label = `${MONTH_NAMES[month - 1]} ${year}`;
+  const lastDay = getDaysInMonth(year, month);
+  const periodStart = toISODate(year, month, 1);
+  const periodEnd = toISODate(year, month, lastDay);
+
+  const expensePayments: ExpensePaymentRecord[] = budget.essentialExpenses.map((exp: EssentialExpense) => ({
+    id: generateId('pay'),
+    expenseId: exp.id,
+    name: exp.name,
+    category: exp.category,
+    amount: exp.amount,
+    periodStart,
+    periodEnd,
+    dueDate: toISODate(year, month, exp.defaultDueDay || 5),
+    paidDate: null,
+    status: 'pending',
+    note: exp.note || '',
+  }));
+
+  const actionItems = [
+    {
+      id: generateId('act'),
+      label: `Receive ${formatCurrency(summary.totalIncome, budget.currency)} total monthly income`,
+      amount: summary.totalIncome,
+      dueDate: toISODate(year, month, 1),
+      completedDate: null,
+      completed: false,
+    },
+    {
+      id: generateId('act'),
+      label: `Set aside ${formatCurrency(summary.totalEssentials, budget.currency)} for essential expenses`,
+      amount: summary.totalEssentials,
+      dueDate: toISODate(year, month, 2),
+      completedDate: null,
+      completed: false,
+    },
+    {
+      id: generateId('act'),
+      label: `Transfer ${formatCurrency(summary.savingsAmount, budget.currency)} to savings`,
+      amount: summary.savingsAmount,
+      dueDate: toISODate(year, month, 3),
+      completedDate: null,
+      completed: false,
+    },
+    {
+      id: generateId('act'),
+      label: `Allocate ${formatCurrency(summary.investmentsAmount, budget.currency)} to investments`,
+      amount: summary.investmentsAmount,
+      dueDate: toISODate(year, month, 3),
+      completedDate: null,
+      completed: false,
+    },
+    {
+      id: generateId('act'),
+      label: `Keep ${formatCurrency(summary.freeSpendingAmount, budget.currency)} for personal spending`,
+      amount: summary.freeSpendingAmount,
+      dueDate: toISODate(year, month, 4),
+      completedDate: null,
+      completed: false,
+    },
+    {
+      id: generateId('act'),
+      label: `Allocate remaining ${formatCurrency(Math.max(0, summary.remainingBalance), budget.currency)} according to goals`,
+      amount: Math.max(0, summary.remainingBalance),
+      dueDate: toISODate(year, month, 5),
+      completedDate: null,
+      completed: false,
+    },
+  ];
+
+  return {
+    id: generateId('cyc'),
+    label,
+    year,
+    month,
+    createdAt: new Date().toISOString(),
+    expensePayments,
+    actionItems,
+  };
+}

@@ -1,0 +1,457 @@
+import {
+  AlertTriangle,
+  ArrowRight,
+  CalendarClock,
+  CheckCircle2,
+  PiggyBank,
+  Receipt,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+  Wallet,
+} from 'lucide-react';
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
+import { SectionHeader, StatCard } from '@/components/ui/Primitives';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import type { BudgetPlan, BudgetSummary, NavSection } from '@/types/finance';
+import {
+  describeRule,
+  formatCurrency,
+  formatPeriodRange,
+  formatShortDate,
+  getEffectivePaymentStatus,
+} from '@/utils/finance';
+
+interface DashboardPageProps {
+  budget: BudgetPlan;
+  summary: BudgetSummary;
+  compactNumbers: boolean;
+  emergencyFundMonths: number;
+  onNavigate: (section: NavSection) => void;
+}
+
+const CHART_COLORS = ['#0f766e', '#10b981', '#6366f1', '#f59e0b', '#64748b'];
+
+export function DashboardPage({
+  budget,
+  summary,
+  compactNumbers,
+  emergencyFundMonths,
+  onNavigate,
+}: DashboardPageProps) {
+  const fmt = (n: number) => formatCurrency(n, budget.currency, compactNumbers);
+  const fmtFull = (n: number) => formatCurrency(n, budget.currency, false);
+
+  const activeCycle =
+    budget.paymentCycles.find((c) => c.id === budget.activeCycleId) || budget.paymentCycles[0];
+
+  const payments = activeCycle?.expensePayments || [];
+  const paidCount = payments.filter((p) => p.status === 'paid').length;
+  const overduePayments = payments.filter((p) => getEffectivePaymentStatus(p) === 'overdue');
+  const pendingPayments = payments.filter((p) => getEffectivePaymentStatus(p) === 'pending');
+
+  const allocationData = [
+    { name: 'Essential Expenses', value: Math.max(0, summary.totalEssentials) },
+    { name: 'Savings', value: Math.max(0, summary.savingsAmount) },
+    { name: 'Investments', value: Math.max(0, summary.investmentsAmount) },
+    { name: 'Free Money', value: Math.max(0, summary.freeSpendingAmount) },
+    { name: 'Remaining Balance', value: Math.max(0, summary.remainingBalance) },
+  ].filter((d) => d.value > 0);
+
+  const emergencyPct =
+    summary.emergencyFundTarget > 0
+      ? Math.min(100, Math.round((summary.emergencyFundCurrent / summary.emergencyFundTarget) * 100))
+      : 0;
+
+  return (
+    <div className="space-y-6">
+      <SectionHeader
+        title={budget.name}
+        subtitle={`${budget.monthLabel} · ${budget.note || 'Personal monthly finance overview'}`}
+        action={
+          <>
+            <Button variant="outline" onClick={() => onNavigate('checklist')}>
+              <CalendarClock className="h-4 w-4 text-primary" />
+              Payment Checklist
+            </Button>
+            <Button onClick={() => onNavigate('reports')}>
+              View Full Report
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </>
+        }
+      />
+
+      {/* Primary KPI Row */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Total Monthly Income"
+          value={fmt(summary.totalIncome)}
+          subtext={`Net ${fmtFull(summary.netSalary)} + ${fmtFull(summary.allowancesAndExtra)} allowances`}
+          icon={<Wallet className="h-5 w-5" />}
+          tone="emerald"
+        />
+        <StatCard
+          label="Essential Expenses"
+          value={fmt(summary.totalEssentials)}
+          subtext={`${budget.essentialExpenses.length} items · ${
+            summary.totalIncome > 0
+              ? Math.round((summary.totalEssentials / summary.totalIncome) * 100)
+              : 0
+          }% of income`}
+          icon={<Receipt className="h-5 w-5" />}
+          tone="teal"
+        />
+        <StatCard
+          label="Savings + Investments"
+          value={fmt(summary.monthlyWealthBuilding)}
+          subtext={`${fmtFull(summary.annualWealthBuilding)} / year wealth building`}
+          icon={<TrendingUp className="h-5 w-5" />}
+          tone="indigo"
+        />
+        <StatCard
+          label="Remaining Balance"
+          value={fmt(summary.remainingBalance)}
+          subtext={
+            summary.remainingBalance >= 0
+              ? 'Available after all planned allocations'
+              : 'Budget deficit — review expenses'
+          }
+          icon={<Sparkles className="h-5 w-5" />}
+          tone={summary.remainingBalance >= 0 ? 'amber' : 'rose'}
+        />
+      </div>
+
+      {/* Recommendation & Emergency Fund Banner */}
+      <Card className="border-emerald-200/80 bg-gradient-to-r from-emerald-50/90 via-card to-teal-50/70">
+        <CardContent className="p-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-foreground">
+                  Financial Position &amp; Emergency Fund Recommendation
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Keep your savings ({fmtFull(summary.savingsAmount)}) and investment (
+                  {fmtFull(summary.investmentsAmount)}) contributions consistent. Prioritise
+                  building an emergency fund of at least{' '}
+                  <span className="font-semibold text-foreground">
+                    {fmtFull(summary.emergencyFundTarget)}
+                  </span>{' '}
+                  ({emergencyFundMonths} months of essential expenses) before increasing your
+                  investment allocation.
+                </p>
+              </div>
+            </div>
+
+            <div className="min-w-[240px] rounded-xl border border-emerald-200/70 bg-card/90 p-3.5">
+              <div className="flex items-center justify-between text-xs font-medium">
+                <span className="text-muted-foreground">Emergency Fund Progress</span>
+                <span className="font-bold text-primary tabular-nums">{emergencyPct}%</span>
+              </div>
+              <Progress value={emergencyPct} className="mt-2 h-2" />
+              <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
+                <span>Saved: {fmtFull(summary.emergencyFundCurrent)}</span>
+                <span>Goal: {fmtFull(summary.emergencyFundTarget)}</span>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Middle Grid */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <Card className="lg:col-span-5">
+          <CardHeader>
+            <CardTitle>Monthly Allocation Breakdown</CardTitle>
+            <CardDescription>
+              How your {fmtFull(summary.totalIncome)} is distributed
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-56 w-full">
+              {allocationData.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={allocationData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={58}
+                      outerRadius={88}
+                      paddingAngle={3}
+                      dataKey="value"
+                    >
+                      {allocationData.map((entry, index) => (
+                        <Cell key={entry.name} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(val) => fmtFull(Number(val))}
+                      contentStyle={{
+                        borderRadius: '12px',
+                        border: '1px solid #e2e8f0',
+                        fontSize: '12px',
+                      }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                  Add income &amp; expenses to see breakdown
+                </div>
+              )}
+            </div>
+
+            <div className="mt-3 space-y-2">
+              {allocationData.map((item, idx) => {
+                const pct =
+                  summary.totalIncome > 0
+                    ? ((item.value / summary.totalIncome) * 100).toFixed(1)
+                    : '0.0';
+                return (
+                  <div key={item.name} className="flex items-center justify-between text-sm">
+                    <span className="flex items-center gap-2 text-muted-foreground">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: CHART_COLORS[idx % CHART_COLORS.length] }}
+                      />
+                      {item.name}
+                    </span>
+                    <span className="font-semibold text-foreground tabular-nums">
+                      {fmtFull(item.value)}{' '}
+                      <span className="text-xs font-normal text-muted-foreground">({pct}%)</span>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-7">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <div>
+              <CardTitle>Complete Monthly Budget</CardTitle>
+              <CardDescription>
+                Income, planned allocations, and annual wealth projection
+              </CardDescription>
+            </div>
+            <Button variant="link" size="sm" onClick={() => onNavigate('income')}>
+              Edit Plan →
+            </Button>
+          </CardHeader>
+          <CardContent>
+            <div className="divide-y divide-border/70 text-sm">
+              <div className="flex items-center justify-between py-2.5">
+                <span className="font-medium text-foreground">Total Monthly Income</span>
+                <span className="font-bold text-foreground tabular-nums">
+                  {fmtFull(summary.totalIncome)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-2.5">
+                <span className="text-muted-foreground">Essential Expenses</span>
+                <span className="font-semibold text-foreground tabular-nums">
+                  {fmtFull(summary.totalEssentials)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-2.5">
+                <div>
+                  <span className="text-muted-foreground">Savings</span>
+                  <span className="ml-2 text-xs text-muted-foreground">
+                    ({describeRule(budget.savingsRule, budget.currency)})
+                  </span>
+                </div>
+                <span className="font-semibold text-primary tabular-nums">
+                  {fmtFull(summary.savingsAmount)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-2.5">
+                <div>
+                  <span className="text-muted-foreground">Investments</span>
+                  <span className="ml-2 text-xs text-muted-foreground">
+                    ({describeRule(budget.investmentsRule, budget.currency)})
+                  </span>
+                </div>
+                <span className="font-semibold text-indigo-700 tabular-nums">
+                  {fmtFull(summary.investmentsAmount)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-2.5">
+                <div>
+                  <span className="text-muted-foreground">Free Money</span>
+                  <span className="ml-2 text-xs text-muted-foreground">
+                    ({describeRule(budget.freeSpendingRule, budget.currency)})
+                  </span>
+                </div>
+                <span className="font-semibold text-amber-700 tabular-nums">
+                  {fmtFull(summary.freeSpendingAmount)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between pt-3">
+                <span className="font-semibold text-foreground">Remaining Balance</span>
+                <span
+                  className={`text-base font-bold tabular-nums ${
+                    summary.remainingBalance >= 0 ? 'text-primary' : 'text-destructive'
+                  }`}
+                >
+                  {fmtFull(summary.remainingBalance)}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-5 grid grid-cols-1 gap-3 rounded-xl bg-muted/60 p-4 sm:grid-cols-3">
+              <div>
+                <p className="text-xs text-muted-foreground">Annual Savings</p>
+                <p className="mt-0.5 text-base font-bold text-foreground tabular-nums">
+                  {fmtFull(summary.annualSavings)}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Annual Investments</p>
+                <p className="mt-0.5 text-base font-bold text-foreground tabular-nums">
+                  {fmtFull(summary.annualInvestments)}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Total Annual Wealth</p>
+                <p className="mt-0.5 text-base font-bold text-primary tabular-nums">
+                  {fmtFull(summary.annualWealthBuilding)}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Bottom Row */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <Card className="lg:col-span-7">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <div>
+              <CardTitle>Payment Tracker · {activeCycle?.label || budget.monthLabel}</CardTitle>
+              <CardDescription>
+                {paidCount} of {payments.length} essential expenses paid
+                {overduePayments.length > 0 && ` · ${overduePayments.length} overdue`}
+              </CardDescription>
+            </div>
+            <Button variant="link" size="sm" onClick={() => onNavigate('checklist')}>
+              Open Checklist →
+            </Button>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-6">Expense</TableHead>
+                  <TableHead>Period</TableHead>
+                  <TableHead>Due</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead className="pr-6 text-right">Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {[
+                  ...overduePayments,
+                  ...pendingPayments,
+                  ...payments.filter((p) => p.status === 'paid'),
+                ]
+                  .slice(0, 5)
+                  .map((item) => {
+                    const status = getEffectivePaymentStatus(item);
+                    return (
+                      <TableRow key={item.id}>
+                        <TableCell className="pl-6 font-medium">{item.name}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {formatPeriodRange(item.periodStart, item.periodEnd)}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {formatShortDate(item.dueDate)}
+                        </TableCell>
+                        <TableCell className="text-right font-semibold tabular-nums">
+                          {fmtFull(item.amount)}
+                        </TableCell>
+                        <TableCell className="pr-6 text-right">
+                          <Badge variant={status}>
+                            {status === 'paid' && <CheckCircle2 className="h-3 w-3" />}
+                            {status === 'overdue' && <AlertTriangle className="h-3 w-3" />}
+                            {status.charAt(0).toUpperCase() + status.slice(1)}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-5">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <div>
+              <CardTitle>Remaining Balance Allocation</CardTitle>
+              <CardDescription>
+                How your remaining {fmtFull(summary.remainingBalance)} is assigned
+              </CardDescription>
+            </div>
+            <Button variant="link" size="sm" onClick={() => onNavigate('savings')}>
+              Manage →
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {budget.remainingAllocations.length === 0 ? (
+              <p className="rounded-xl bg-muted/60 p-4 text-sm text-muted-foreground">
+                No remaining balance allocations configured yet.
+              </p>
+            ) : (
+              budget.remainingAllocations.map((alloc) => (
+                <div
+                  key={alloc.id}
+                  className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/30 px-4 py-3"
+                >
+                  <div>
+                    <p className="text-sm font-medium text-foreground">{alloc.purpose}</p>
+                    {alloc.note && (
+                      <p className="text-xs text-muted-foreground">{alloc.note}</p>
+                    )}
+                  </div>
+                  <span className="font-bold text-foreground tabular-nums">
+                    {fmtFull(alloc.amount)}
+                  </span>
+                </div>
+              ))
+            )}
+
+            <div className="flex items-center justify-between border-t border-border pt-3 text-sm">
+              <span className="flex items-center gap-1.5 font-medium text-muted-foreground">
+                <PiggyBank className="h-4 w-4 text-primary" />
+                Unallocated Surplus
+              </span>
+              <span
+                className={`font-bold tabular-nums ${
+                  summary.remainingUnallocated >= 0 ? 'text-primary' : 'text-destructive'
+                }`}
+              >
+                {fmtFull(summary.remainingUnallocated)}
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

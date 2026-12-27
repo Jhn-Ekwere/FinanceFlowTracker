@@ -1,0 +1,190 @@
+export type NavSection =
+  | 'dashboard'
+  | 'budgets'
+  | 'income'
+  | 'expenses'
+  | 'savings'
+  | 'investments'
+  | 'free-spending'
+  | 'checklist'
+  | 'reports'
+  | 'settings';
+
+export type CurrencyCode = 'NGN' | 'USD' | 'GBP' | 'EUR' | 'GHS' | 'KES' | 'ZAR' | 'CAD';
+
+export interface CurrencyConfig {
+  code: CurrencyCode;
+  symbol: string;
+  name: string;
+  locale: string;
+}
+
+export type IncomeType = 'gross' | 'deduction' | 'allowance' | 'extra';
+
+export interface IncomeItem {
+  id: string;
+  name: string;
+  type: IncomeType;
+  amount: number; // positive number; deductions are subtracted automatically
+  note?: string;
+}
+
+export type ExpenseCategory =
+  | 'Transportation'
+  | 'Food & Groceries'
+  | 'Utilities'
+  | 'Personal Care'
+  | 'Connectivity'
+  | 'Housing'
+  | 'Health'
+  | 'Education'
+  | 'Other';
+
+export interface EssentialExpense {
+  id: string;
+  name: string;
+  category: ExpenseCategory;
+  amount: number;
+  defaultDueDay: number; // 1 - 28
+  note?: string;
+}
+
+export type AllocationMode = 'percent_net' | 'percent_gross' | 'percent_total' | 'fixed';
+
+export interface AllocationRule {
+  mode: AllocationMode;
+  value: number; // percentage (e.g. 10) or fixed currency amount
+}
+
+export interface SavingsGoal {
+  id: string;
+  name: string;
+  targetAmount: number;
+  currentAmount: number;
+  monthlyContribution: number;
+  isEmergencyFund?: boolean;
+  targetDate?: string;
+  note?: string;
+}
+
+export interface InvestmentHolding {
+  id: string;
+  name: string;
+  assetClass: 'Mutual Funds' | 'Treasury Bills' | 'Stocks / ETFs' | 'Fixed Income' | 'Real Estate' | 'Crypto' | 'Other';
+  monthlyAllocation: number;
+  currentValue: number;
+  expectedAnnualReturn: number; // e.g., 12 for 12%
+  note?: string;
+}
+
+export interface FreeSpendingLog {
+  id: string;
+  title: string;
+  category: 'Dining' | 'Entertainment' | 'Shopping' | 'Gifts' | 'Subscriptions' | 'Other';
+  amount: number;
+  date: string; // YYYY-MM-DD
+  note?: string;
+}
+
+export interface RemainingAllocation {
+  id: string;
+  purpose: string;
+  amount: number;
+  note?: string;
+}
+
+export type PaymentStatus = 'paid' | 'pending' | 'overdue';
+
+export interface ExpensePaymentRecord {
+  id: string;
+  expenseId?: string; // links to EssentialExpense if created from one
+  name: string;
+  category: ExpenseCategory;
+  amount: number;
+  periodStart: string; // YYYY-MM-DD
+  periodEnd: string;   // YYYY-MM-DD
+  dueDate: string;     // YYYY-MM-DD
+  paidDate: string | null; // YYYY-MM-DD or null
+  status: 'paid' | 'pending'; // overdue is dynamically derived when status === 'pending' && today > dueDate
+  note?: string;
+}
+
+export interface ActionChecklistItem {
+  id: string;
+  label: string;
+  amount?: number;
+  dueDate: string; // YYYY-MM-DD
+  completedDate: string | null;
+  completed: boolean;
+}
+
+export interface PaymentCycle {
+  id: string;
+  label: string; // e.g. "December 2026"
+  year: number;
+  month: number; // 1 - 12
+  createdAt: string;
+  expensePayments: ExpensePaymentRecord[];
+  actionItems: ActionChecklistItem[];
+}
+
+export interface BudgetPlan {
+  id: string;
+  name: string;
+  monthLabel: string; // e.g. "December 2026"
+  year: number;
+  month: number; // 1 - 12
+  currency: CurrencyCode;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+  incomeItems: IncomeItem[];
+  essentialExpenses: EssentialExpense[];
+  savingsRule: AllocationRule;
+  investmentsRule: AllocationRule;
+  freeSpendingRule: AllocationRule;
+  savingsGoals: SavingsGoal[];
+  investments: InvestmentHolding[];
+  freeSpendingLogs: FreeSpendingLog[];
+  remainingAllocations: RemainingAllocation[];
+  paymentCycles: PaymentCycle[];
+  activeCycleId: string;
+}
+
+export interface UserSettings {
+  userName: string;
+  defaultCurrency: CurrencyCode;
+  emergencyFundMonths: number; // default 3
+  compactNumbers: boolean;
+}
+
+export interface FinanceStoreState {
+  budgets: BudgetPlan[];
+  activeBudgetId: string;
+  settings: UserSettings;
+}
+
+export interface BudgetSummary {
+  grossSalary: number;
+  statutoryDeductions: number;
+  netSalary: number;
+  allowancesAndExtra: number;
+  totalIncome: number;
+  totalEssentials: number;
+  savingsAmount: number;
+  investmentsAmount: number;
+  freeSpendingAmount: number;
+  totalPlannedAllocations: number; // savings + investments + freeSpending
+  totalOutflows: number; // essentials + savings + investments + freeSpending
+  remainingBalance: number;
+  monthlyWealthBuilding: number; // savings + investments
+  annualSavings: number;
+  annualInvestments: number;
+  annualWealthBuilding: number;
+  emergencyFundTarget: number;
+  emergencyFundCurrent: number;
+  freeSpendingUsed: number;
+  freeSpendingLeft: number;
+  remainingAllocatedTotal: number;
+  remainingUnallocated: number;
+}
