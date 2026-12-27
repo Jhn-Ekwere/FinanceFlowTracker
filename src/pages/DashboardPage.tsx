@@ -136,6 +136,51 @@ export function DashboardPage({
         />
       </div>
 
+      {/* Progress So Far StatCards */}
+      <div className="space-y-2.5">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Progress So Far
+        </p>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+          <StatCard
+            label="Saved So Far"
+            value={fmt(summary.totalSavedSoFar)}
+            subtext={`This month: ${fmtFull(summary.savedThisMonth)} · ${summary.cyclesSavedCount} ${
+              summary.cyclesSavedCount === 1 ? 'mo' : 'mos'
+            }`}
+            icon={<PiggyBank className="h-5 w-5" />}
+            tone="emerald"
+          />
+          <StatCard
+            label="Invested So Far"
+            value={fmt(summary.totalInvestedSoFar)}
+            subtext={`This month: ${fmtFull(summary.investedThisMonth)} · ${summary.cyclesInvestedCount} ${
+              summary.cyclesInvestedCount === 1 ? 'mo' : 'mos'
+            }`}
+            icon={<TrendingUp className="h-5 w-5" />}
+            tone="indigo"
+          />
+          <StatCard
+            label="Free Spending Used"
+            value={fmt(summary.freeSpendingUsed)}
+            subtext={
+              summary.freeSpendingLeft >= 0
+                ? `${fmtFull(summary.freeSpendingLeft)} left of ${fmtFull(summary.freeSpendingAmount)}`
+                : `Over cap by ${fmtFull(Math.abs(summary.freeSpendingLeft))}`
+            }
+            icon={<Sparkles className="h-5 w-5" />}
+            tone={summary.freeSpendingLeft >= 0 ? 'amber' : 'rose'}
+          />
+          <StatCard
+            label="Emergency Fund"
+            value={fmt(summary.emergencyFundCurrent)}
+            subtext={`${emergencyPct}% of ${fmtFull(summary.emergencyFundTarget)} target`}
+            icon={<ShieldCheck className="h-5 w-5" />}
+            tone="teal"
+          />
+        </div>
+      </div>
+
       {/* Clickable Savings & Investments Execution Tracker (This Month vs So Far) */}
       <WealthTrackerCards budget={budget} summary={summary} onUpdate={onUpdate} />
 

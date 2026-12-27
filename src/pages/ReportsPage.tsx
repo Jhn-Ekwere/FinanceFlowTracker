@@ -1,4 +1,4 @@
-import { Download, Printer } from 'lucide-react';
+import { Download, PiggyBank, Printer, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -13,7 +13,7 @@ import {
 } from 'recharts';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { SectionHeader } from '@/components/ui/Primitives';
+import { SectionHeader, StatCard } from '@/components/ui/Primitives';
 import type { BudgetPlan, BudgetSummary } from '@/types/finance';
 import { describeRule, formatCurrency } from '@/utils/finance';
 
@@ -58,6 +58,10 @@ export function ReportsPage({ budget, summary }: ReportsPageProps) {
       ['Allocation', 'Investments', summary.investmentsAmount, summary.annualInvestments],
       ['Allocation', 'Free Money', summary.freeSpendingAmount, summary.freeSpendingAmount * 12],
       ['Summary', 'Remaining Balance', summary.remainingBalance, summary.remainingBalance * 12],
+      ['Progress So Far', 'Saved So Far (Actual)', summary.savedThisMonth, summary.totalSavedSoFar],
+      ['Progress So Far', 'Invested So Far (Actual)', summary.investedThisMonth, summary.totalInvestedSoFar],
+      ['Progress So Far', 'Free Spending Used', summary.freeSpendingUsed, summary.freeSpendingUsed],
+      ['Progress So Far', 'Emergency Fund Saved', summary.emergencyFundCurrent, summary.emergencyFundTarget],
     ];
     const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -68,6 +72,11 @@ export function ReportsPage({ budget, summary }: ReportsPageProps) {
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  const emergencyPct =
+    summary.emergencyFundTarget > 0
+      ? Math.min(100, Math.round((summary.emergencyFundCurrent / summary.emergencyFundTarget) * 100))
+      : 0;
 
   return (
     <div className="space-y-6">
@@ -87,6 +96,51 @@ export function ReportsPage({ budget, summary }: ReportsPageProps) {
           </>
         }
       />
+
+      {/* Progress So Far StatCards */}
+      <div className="space-y-2.5">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Progress So Far
+        </p>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+          <StatCard
+            label="Saved So Far"
+            value={fmt(summary.totalSavedSoFar)}
+            subtext={`This month: ${fmt(summary.savedThisMonth)} · ${summary.cyclesSavedCount} ${
+              summary.cyclesSavedCount === 1 ? 'mo' : 'mos'
+            }`}
+            icon={<PiggyBank className="h-5 w-5" />}
+            tone="emerald"
+          />
+          <StatCard
+            label="Invested So Far"
+            value={fmt(summary.totalInvestedSoFar)}
+            subtext={`This month: ${fmt(summary.investedThisMonth)} · ${summary.cyclesInvestedCount} ${
+              summary.cyclesInvestedCount === 1 ? 'mo' : 'mos'
+            }`}
+            icon={<TrendingUp className="h-5 w-5" />}
+            tone="indigo"
+          />
+          <StatCard
+            label="Free Spending Used"
+            value={fmt(summary.freeSpendingUsed)}
+            subtext={
+              summary.freeSpendingLeft >= 0
+                ? `${fmt(summary.freeSpendingLeft)} left of ${fmt(summary.freeSpendingAmount)}`
+                : `Over cap by ${fmt(Math.abs(summary.freeSpendingLeft))}`
+            }
+            icon={<Sparkles className="h-5 w-5" />}
+            tone={summary.freeSpendingLeft >= 0 ? 'amber' : 'rose'}
+          />
+          <StatCard
+            label="Emergency Fund"
+            value={fmt(summary.emergencyFundCurrent)}
+            subtext={`${emergencyPct}% of ${fmt(summary.emergencyFundTarget)} target`}
+            icon={<ShieldCheck className="h-5 w-5" />}
+            tone="teal"
+          />
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>

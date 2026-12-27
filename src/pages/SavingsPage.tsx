@@ -174,7 +174,7 @@ export function SavingsPage({ budget, summary, onUpdate }: SavingsPageProps) {
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
           label="Monthly Savings Target"
           value={fmt(summary.savingsAmount)}
@@ -186,13 +186,20 @@ export function SavingsPage({ budget, summary, onUpdate }: SavingsPageProps) {
           label="Saved This Month"
           value={fmt(summary.savedThisMonth)}
           subtext={summary.isSavedThisMonth ? 'Completed for this cycle' : 'Not marked saved yet'}
-          icon={<ShieldCheck className="h-5 w-5" />}
+          icon={<PiggyBank className="h-5 w-5" />}
           tone={summary.isSavedThisMonth ? 'emerald' : 'amber'}
         />
         <StatCard
           label="Total Saved So Far"
           value={fmt(summary.totalSavedSoFar)}
           subtext={`Across ${summary.cyclesSavedCount} completed ${summary.cyclesSavedCount === 1 ? 'month' : 'months'}`}
+          tone="teal"
+        />
+        <StatCard
+          label="Emergency Fund"
+          value={fmt(summary.emergencyFundCurrent)}
+          subtext={`Target: ${fmt(summary.emergencyFundTarget)}`}
+          icon={<ShieldCheck className="h-5 w-5" />}
           tone="teal"
         />
       </div>
