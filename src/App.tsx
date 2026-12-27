@@ -7,6 +7,7 @@ import { useFinanceApp } from '@/hooks/useFinanceQueries';
 import { BudgetsPage } from '@/pages/BudgetsPage';
 import { ChecklistPage } from '@/pages/ChecklistPage';
 import { DashboardPage } from '@/pages/DashboardPage';
+import { EmergencyFundPage } from '@/pages/EmergencyFundPage';
 import { ExpensesPage } from '@/pages/ExpensesPage';
 import { FreeSpendingPage } from '@/pages/FreeSpendingPage';
 import { IncomePage } from '@/pages/IncomePage';
@@ -192,6 +193,15 @@ export default function App() {
 
           {section === 'savings' && activeBudget && summary && (
             <SavingsPage budget={activeBudget} summary={summary} onUpdate={updateActiveBudget} />
+          )}
+
+          {section === 'emergency-fund' && activeBudget && summary && (
+            <EmergencyFundPage
+              budget={activeBudget}
+              summary={summary}
+              emergencyFundMonths={settings.emergencyFundMonths}
+              onUpdate={updateActiveBudget}
+            />
           )}
 
           {section === 'investments' && activeBudget && summary && (

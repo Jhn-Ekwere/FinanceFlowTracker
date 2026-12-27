@@ -130,6 +130,9 @@ export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths =
   const savingsAmount = calculateRuleAmount(budget.savingsRule, grossSalary, netSalary, totalIncome);
   const investmentsAmount = calculateRuleAmount(budget.investmentsRule, grossSalary, netSalary, totalIncome);
   const freeSpendingAmount = calculateRuleAmount(budget.freeSpendingRule, grossSalary, netSalary, totalIncome);
+  const emergencyFundMonthly = budget.emergencyFundRule
+    ? calculateRuleAmount(budget.emergencyFundRule, grossSalary, netSalary, totalIncome)
+    : 0;
 
   const savingsGoalsDeductions = budget.savingsGoals.reduce(
     (sum, g) => sum + Math.max(0, g.deductedFromBalance ?? g.monthlyContribution ?? 0),
@@ -141,7 +144,8 @@ export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths =
     0
   );
 
-  const totalPlannedAllocations = savingsAmount + investmentsAmount + freeSpendingAmount;
+  const totalPlannedAllocations =
+    savingsAmount + investmentsAmount + freeSpendingAmount + emergencyFundMonthly;
   const totalOutflows =
     totalEssentials +
     totalPlannedAllocations +
@@ -152,11 +156,11 @@ export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths =
   const monthlyWealthBuilding = savingsAmount + investmentsAmount;
   const annualSavings = savingsAmount * 12;
   const annualInvestments = investmentsAmount * 12;
+  const annualEmergencyFund = emergencyFundMonthly * 12;
   const annualWealthBuilding = monthlyWealthBuilding * 12;
 
   const emergencyGoal = budget.savingsGoals.find((g) => g.isEmergencyFund);
   const emergencyFundTarget = emergencyGoal?.targetAmount || totalEssentials * emergencyFundMonths;
-  const emergencyFundCurrent = emergencyGoal?.currentAmount || 0;
 
   const freeSpendingUsed = budget.freeSpendingLogs.reduce((sum, l) => sum + l.amount, 0);
   const freeSpendingLeft = freeSpendingAmount - freeSpendingUsed;
@@ -169,9 +173,11 @@ export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths =
 
   const activeSavingsRec = activeCycle?.savingsRecord;
   const activeInvestRec = activeCycle?.investmentRecord;
+  const activeEmergencyRec = activeCycle?.emergencyFundRecord;
 
   const isSavedThisMonth = Boolean(activeSavingsRec?.completed);
   const isInvestedThisMonth = Boolean(activeInvestRec?.completed);
+  const isEmergencyFundedThisMonth = Boolean(activeEmergencyRec?.completed);
   const savedThisMonth = isSavedThisMonth
     ? activeSavingsRec?.actualAmount ?? savingsAmount
     : 0;
@@ -179,13 +185,29 @@ export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths =
     ? activeInvestRec?.actualAmount ?? investmentsAmount
     : 0;
 
+  const emergencyLogs = budget.emergencyFundLogs || [];
+  const emergencyDepositsThisBudget = emergencyLogs
+    .filter((l) => l.type === 'deposit')
+    .reduce((sum, l) => sum + l.amount, 0);
+  const emergencyWithdrawalsThisBudget = emergencyLogs
+    .filter((l) => l.type === 'withdrawal')
+    .reduce((sum, l) => sum + l.amount, 0);
+
+  const emergencyCycleThisMonth = isEmergencyFundedThisMonth
+    ? activeEmergencyRec?.actualAmount ?? emergencyFundMonthly
+    : 0;
+  const emergencyFundedThisMonth = emergencyCycleThisMonth + emergencyDepositsThisBudget;
+
   const priorSavings = Math.max(0, budget.priorSavings || 0);
   const priorInvestments = Math.max(0, budget.priorInvestments || 0);
+  const priorEmergencyFund = Math.max(0, budget.priorEmergencyFund || 0);
 
   let cyclesSavedAmount = 0;
   let cyclesInvestedAmount = 0;
+  let cyclesEmergencyAmount = 0;
   let cyclesSavedCount = 0;
   let cyclesInvestedCount = 0;
+  let cyclesEmergencyFundedCount = 0;
 
   for (const cyc of budget.paymentCycles) {
     if (cyc.savingsRecord?.completed) {
@@ -196,10 +218,36 @@ export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths =
       cyclesInvestedAmount += cyc.investmentRecord.actualAmount;
       cyclesInvestedCount += 1;
     }
+    if (cyc.emergencyFundRecord?.completed) {
+      cyclesEmergencyAmount += cyc.emergencyFundRecord.actualAmount;
+      cyclesEmergencyFundedCount += 1;
+    }
   }
 
-  const totalSavedSoFar = priorSavings + cyclesSavedAmount;
-  const totalInvestedSoFar = priorInvestments + cyclesInvestedAmount;
+  const savingsGoalsSavedTotal = budget.savingsGoals
+    .filter((g) => !g.isEmergencyFund)
+    .reduce(
+      (sum, g) =>
+        sum + Math.max(g.currentAmount || 0, g.deductedFromBalance ?? g.monthlyContribution ?? 0),
+      0
+    );
+
+  const investmentsHoldingsTotal = budget.investments.reduce(
+    (sum, inv) =>
+      sum + Math.max(inv.currentValue || 0, inv.deductedFromBalance ?? inv.monthlyAllocation ?? 0),
+    0
+  );
+
+  const totalSavedSoFar = priorSavings + cyclesSavedAmount + savingsGoalsSavedTotal;
+  const totalInvestedSoFar = priorInvestments + cyclesInvestedAmount + investmentsHoldingsTotal;
+  const emergencyFundCurrent = Math.max(
+    0,
+    priorEmergencyFund +
+      cyclesEmergencyAmount +
+      emergencyDepositsThisBudget -
+      emergencyWithdrawalsThisBudget +
+      (emergencyGoal?.currentAmount || 0)
+  );
 
   const paidEssentialsThisMonth = (activeCycle?.expensePayments || [])
     .filter((p) => p.status === 'paid')
@@ -210,6 +258,7 @@ export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths =
     savedThisMonth +
     investedThisMonth +
     freeSpendingUsed +
+    emergencyFundedThisMonth +
     savingsGoalsDeductions +
     investmentsHoldingsDeductions;
 
@@ -225,6 +274,8 @@ export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths =
     savingsAmount,
     investmentsAmount,
     freeSpendingAmount,
+    emergencyFundMonthly,
+    annualEmergencyFund,
     totalPlannedAllocations,
     totalOutflows,
     remainingBalance,
@@ -234,6 +285,11 @@ export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths =
     annualWealthBuilding,
     emergencyFundTarget,
     emergencyFundCurrent,
+    priorEmergencyFund,
+    emergencyFundedThisMonth,
+    isEmergencyFundedThisMonth,
+    emergencyFundedDateThisMonth: activeEmergencyRec?.completedDate || null,
+    cyclesEmergencyFundedCount,
     freeSpendingUsed,
     freeSpendingLeft,
     remainingAllocatedTotal,
@@ -408,6 +464,13 @@ export function buildPaymentCycleFromBudget(
       completedDate: null,
       dueDate: toISODate(year, month, 3),
     },
+    emergencyFundRecord: {
+      plannedAmount: summary.emergencyFundMonthly,
+      actualAmount: summary.emergencyFundMonthly,
+      completed: false,
+      completedDate: null,
+      dueDate: toISODate(year, month, 3),
+    },
   };
 }
 
@@ -449,6 +512,11 @@ export function convertBudgetCurrency(
       budget.freeSpendingRule.mode === 'fixed'
         ? { ...budget.freeSpendingRule, value: conv(budget.freeSpendingRule.value) }
         : budget.freeSpendingRule,
+    emergencyFundRule: budget.emergencyFundRule
+      ? budget.emergencyFundRule.mode === 'fixed'
+        ? { ...budget.emergencyFundRule, value: conv(budget.emergencyFundRule.value) }
+        : budget.emergencyFundRule
+      : undefined,
     savingsGoals: budget.savingsGoals.map((g) => ({
       ...g,
       targetAmount: conv(g.targetAmount),
@@ -465,12 +533,17 @@ export function convertBudgetCurrency(
         typeof inv.deductedFromBalance === 'number' ? conv(inv.deductedFromBalance) : undefined,
     })),
     freeSpendingLogs: budget.freeSpendingLogs.map((l) => ({ ...l, amount: conv(l.amount) })),
+    emergencyFundLogs: (budget.emergencyFundLogs || []).map((l) => ({
+      ...l,
+      amount: conv(l.amount),
+    })),
     remainingAllocations: budget.remainingAllocations.map((r) => ({
       ...r,
       amount: conv(r.amount),
     })),
     priorSavings: budget.priorSavings ? conv(budget.priorSavings) : 0,
     priorInvestments: budget.priorInvestments ? conv(budget.priorInvestments) : 0,
+    priorEmergencyFund: budget.priorEmergencyFund ? conv(budget.priorEmergencyFund) : 0,
     paymentCycles: budget.paymentCycles.map((cyc) => ({
       ...cyc,
       expensePayments: cyc.expensePayments.map((p) => ({ ...p, amount: conv(p.amount) })),
@@ -490,6 +563,13 @@ export function convertBudgetCurrency(
             ...cyc.investmentRecord,
             plannedAmount: conv(cyc.investmentRecord.plannedAmount),
             actualAmount: conv(cyc.investmentRecord.actualAmount),
+          }
+        : undefined,
+      emergencyFundRecord: cyc.emergencyFundRecord
+        ? {
+            ...cyc.emergencyFundRecord,
+            plannedAmount: conv(cyc.emergencyFundRecord.plannedAmount),
+            actualAmount: conv(cyc.emergencyFundRecord.actualAmount),
           }
         : undefined,
     })),

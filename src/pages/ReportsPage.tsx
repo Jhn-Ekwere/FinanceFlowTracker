@@ -22,26 +22,37 @@ interface ReportsPageProps {
   summary: BudgetSummary;
 }
 
-const COLORS = ['#0f766e', '#10b981', '#6366f1', '#f59e0b', '#64748b'];
+const COLORS = ['#0f766e', '#10b981', '#0ea5e9', '#6366f1', '#f59e0b', '#64748b'];
 
 export function ReportsPage({ budget, summary }: ReportsPageProps) {
   const fmt = (n: number) => formatCurrency(n, budget.currency);
 
+  const emergencyChartValue = Math.max(
+    0,
+    summary.emergencyFundMonthly > 0
+      ? summary.emergencyFundMonthly
+      : summary.emergencyFundedThisMonth
+  );
+
   const allocationData = [
-    { name: 'Essential Expenses', value: Math.max(0, summary.totalEssentials) },
-    { name: 'Savings', value: Math.max(0, summary.savingsAmount) },
-    { name: 'Investments', value: Math.max(0, summary.investmentsAmount) },
-    { name: 'Free Money', value: Math.max(0, summary.freeSpendingAmount) },
-    { name: 'Remaining Balance', value: Math.max(0, summary.remainingBalance) },
+    { name: 'Essential Expenses', value: Math.max(0, summary.totalEssentials), color: COLORS[0] },
+    { name: 'Savings', value: Math.max(0, summary.savingsAmount), color: COLORS[1] },
+    { name: 'Emergency Fund', value: emergencyChartValue, color: COLORS[2] },
+    { name: 'Investments', value: Math.max(0, summary.investmentsAmount), color: COLORS[3] },
+    { name: 'Free Money', value: Math.max(0, summary.freeSpendingAmount), color: COLORS[4] },
+    { name: 'Remaining Balance', value: Math.max(0, summary.remainingBalance), color: COLORS[5] },
   ];
+
+  const pieData = allocationData.filter((d) => d.value > 0);
 
   const annualData = [
     { name: 'Savings', Monthly: summary.savingsAmount, Annual: summary.annualSavings },
+    { name: 'Emergency', Monthly: summary.emergencyFundMonthly, Annual: summary.annualEmergencyFund },
     { name: 'Investments', Monthly: summary.investmentsAmount, Annual: summary.annualInvestments },
     {
       name: 'Total Wealth',
-      Monthly: summary.monthlyWealthBuilding,
-      Annual: summary.annualWealthBuilding,
+      Monthly: summary.monthlyWealthBuilding + summary.emergencyFundMonthly,
+      Annual: summary.annualWealthBuilding + summary.annualEmergencyFund,
     },
   ];
 
@@ -55,6 +66,7 @@ export function ReportsPage({ budget, summary }: ReportsPageProps) {
       ['Income', 'Total Monthly Income', summary.totalIncome, summary.totalIncome * 12],
       ...budget.essentialExpenses.map((e) => ['Essential Expense', e.name, e.amount, e.amount * 12]),
       ['Allocation', 'Savings', summary.savingsAmount, summary.annualSavings],
+      ['Allocation', 'Emergency Fund', summary.emergencyFundMonthly, summary.annualEmergencyFund],
       ['Allocation', 'Investments', summary.investmentsAmount, summary.annualInvestments],
       ['Allocation', 'Free Money', summary.freeSpendingAmount, summary.freeSpendingAmount * 12],
       ['Summary', 'Remaining Balance', summary.remainingBalance, summary.remainingBalance * 12],
@@ -153,7 +165,7 @@ export function ReportsPage({ budget, summary }: ReportsPageProps) {
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={allocationData.filter((d) => d.value > 0)}
+                    data={pieData}
                     cx="50%"
                     cy="50%"
                     innerRadius={58}
@@ -161,8 +173,8 @@ export function ReportsPage({ budget, summary }: ReportsPageProps) {
                     paddingAngle={3}
                     dataKey="value"
                   >
-                    {allocationData.map((entry, idx) => (
-                      <Cell key={entry.name} fill={COLORS[idx % COLORS.length]} />
+                    {pieData.map((entry) => (
+                      <Cell key={entry.name} fill={entry.color} />
                     ))}
                   </Pie>
                   <Tooltip formatter={(val) => fmt(Number(val))} />
@@ -170,7 +182,7 @@ export function ReportsPage({ budget, summary }: ReportsPageProps) {
               </ResponsiveContainer>
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-              {allocationData.map((item, idx) => (
+              {allocationData.map((item) => (
                 <div
                   key={item.name}
                   className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2"
@@ -178,7 +190,7 @@ export function ReportsPage({ budget, summary }: ReportsPageProps) {
                   <span className="flex items-center gap-2 text-muted-foreground">
                     <span
                       className="h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: COLORS[idx % COLORS.length] }}
+                      style={{ backgroundColor: item.color }}
                     />
                     {item.name}
                   </span>
@@ -210,11 +222,17 @@ export function ReportsPage({ budget, summary }: ReportsPageProps) {
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
+            <div className="mt-2 grid grid-cols-2 gap-2 text-center text-xs sm:grid-cols-4">
               <div className="rounded-lg bg-emerald-50 p-2.5">
                 <p className="text-muted-foreground">Annual Savings</p>
                 <p className="mt-0.5 font-bold text-emerald-800 tabular-nums">
                   {fmt(summary.annualSavings)}
+                </p>
+              </div>
+              <div className="rounded-lg bg-sky-50 p-2.5">
+                <p className="text-muted-foreground">Annual Emerg.</p>
+                <p className="mt-0.5 font-bold text-sky-800 tabular-nums">
+                  {fmt(summary.annualEmergencyFund)}
                 </p>
               </div>
               <div className="rounded-lg bg-indigo-50 p-2.5">
@@ -226,7 +244,7 @@ export function ReportsPage({ budget, summary }: ReportsPageProps) {
               <div className="rounded-lg bg-foreground p-2.5 text-background">
                 <p className="opacity-75">Total Wealth</p>
                 <p className="mt-0.5 font-bold tabular-nums">
-                  {fmt(summary.annualWealthBuilding)}
+                  {fmt(summary.annualWealthBuilding + summary.annualEmergencyFund)}
                 </p>
               </div>
             </div>
@@ -267,7 +285,7 @@ export function ReportsPage({ budget, summary }: ReportsPageProps) {
 
         <Card>
           <CardHeader>
-            <CardTitle>2. Savings, Investments &amp; Free Spending</CardTitle>
+            <CardTitle>2. Savings, Emergency Fund, Investments &amp; Free Spending</CardTitle>
           </CardHeader>
           <CardContent className="divide-y divide-border/70 text-sm">
             <div className="flex justify-between py-2">
@@ -275,6 +293,18 @@ export function ReportsPage({ budget, summary }: ReportsPageProps) {
                 Savings ({describeRule(budget.savingsRule, budget.currency)})
               </span>
               <span className="font-semibold tabular-nums">{fmt(summary.savingsAmount)}</span>
+            </div>
+            <div className="flex justify-between py-2">
+              <span className="text-muted-foreground">
+                Emergency Fund (
+                {budget.emergencyFundRule
+                  ? describeRule(budget.emergencyFundRule, budget.currency)
+                  : 'Fixed 0'}
+                )
+              </span>
+              <span className="font-semibold text-sky-700 tabular-nums">
+                {fmt(summary.emergencyFundMonthly)}
+              </span>
             </div>
             <div className="flex justify-between py-2">
               <span className="text-muted-foreground">

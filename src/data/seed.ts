@@ -26,10 +26,15 @@ export function createBlankBudget(
     savingsRule: { mode: 'percent_net', value: 10 },
     investmentsRule: { mode: 'percent_gross', value: 15 },
     freeSpendingRule: { mode: 'percent_net', value: 10 },
+    emergencyFundRule: { mode: 'fixed', value: 0 },
     savingsGoals: [],
     investments: [],
     freeSpendingLogs: [],
+    emergencyFundLogs: [],
     remainingAllocations: [],
+    priorSavings: 0,
+    priorInvestments: 0,
+    priorEmergencyFund: 0,
     paymentCycles: [
       {
         id: cycleId,

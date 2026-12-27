@@ -43,7 +43,7 @@ interface DashboardPageProps {
   onNavigate: (section: NavSection) => void;
 }
 
-const CHART_COLORS = ['#0f766e', '#10b981', '#6366f1', '#f59e0b', '#64748b'];
+const CHART_COLORS = ['#0f766e', '#10b981', '#0ea5e9', '#6366f1', '#f59e0b', '#64748b'];
 
 export function DashboardPage({
   budget,
@@ -64,13 +64,23 @@ export function DashboardPage({
   const overduePayments = payments.filter((p) => getEffectivePaymentStatus(p) === 'overdue');
   const pendingPayments = payments.filter((p) => getEffectivePaymentStatus(p) === 'pending');
 
-  const allocationData = [
-    { name: 'Essential Expenses', value: Math.max(0, summary.totalEssentials) },
-    { name: 'Savings', value: Math.max(0, summary.savingsAmount) },
-    { name: 'Investments', value: Math.max(0, summary.investmentsAmount) },
-    { name: 'Free Money', value: Math.max(0, summary.freeSpendingAmount) },
-    { name: 'Remaining Balance', value: Math.max(0, summary.remainingBalance) },
-  ].filter((d) => d.value > 0);
+  const emergencyChartValue = Math.max(
+    0,
+    summary.emergencyFundMonthly > 0
+      ? summary.emergencyFundMonthly
+      : summary.emergencyFundedThisMonth
+  );
+
+  const allAllocationItems = [
+    { name: 'Essential Expenses', value: Math.max(0, summary.totalEssentials), color: CHART_COLORS[0] },
+    { name: 'Savings', value: Math.max(0, summary.savingsAmount), color: CHART_COLORS[1] },
+    { name: 'Emergency Fund', value: emergencyChartValue, color: CHART_COLORS[2] },
+    { name: 'Investments', value: Math.max(0, summary.investmentsAmount), color: CHART_COLORS[3] },
+    { name: 'Free Money', value: Math.max(0, summary.freeSpendingAmount), color: CHART_COLORS[4] },
+    { name: 'Remaining Balance', value: Math.max(0, summary.remainingBalance), color: CHART_COLORS[5] },
+  ];
+
+  const allocationData = allAllocationItems.filter((d) => d.value > 0);
 
   const emergencyPct =
     summary.emergencyFundTarget > 0
@@ -243,8 +253,8 @@ export function DashboardPage({
                       paddingAngle={3}
                       dataKey="value"
                     >
-                      {allocationData.map((entry, index) => (
-                        <Cell key={entry.name} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                      {allocationData.map((entry) => (
+                        <Cell key={entry.name} fill={entry.color} />
                       ))}
                     </Pie>
                     <Tooltip
@@ -265,7 +275,7 @@ export function DashboardPage({
             </div>
 
             <div className="mt-3 space-y-2">
-              {allocationData.map((item, idx) => {
+              {allAllocationItems.map((item) => {
                 const pct =
                   summary.totalIncome > 0
                     ? ((item.value / summary.totalIncome) * 100).toFixed(1)
@@ -275,7 +285,7 @@ export function DashboardPage({
                     <span className="flex items-center gap-2 text-muted-foreground">
                       <span
                         className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: CHART_COLORS[idx % CHART_COLORS.length] }}
+                        style={{ backgroundColor: item.color }}
                       />
                       {item.name}
                     </span>
@@ -325,6 +335,19 @@ export function DashboardPage({
                 </div>
                 <span className="font-semibold text-primary tabular-nums">
                   {fmtFull(summary.savingsAmount)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-2.5">
+                <div>
+                  <span className="text-muted-foreground">Emergency Fund</span>
+                  {budget.emergencyFundRule && (
+                    <span className="ml-2 text-xs text-muted-foreground">
+                      ({describeRule(budget.emergencyFundRule, budget.currency)})
+                    </span>
+                  )}
+                </div>
+                <span className="font-semibold text-sky-700 tabular-nums">
+                  {fmtFull(emergencyChartValue)}
                 </span>
               </div>
               <div className="flex items-center justify-between py-2.5">

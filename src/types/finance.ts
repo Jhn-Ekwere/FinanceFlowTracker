@@ -4,6 +4,7 @@ export type NavSection =
   | 'income'
   | 'expenses'
   | 'savings'
+  | 'emergency-fund'
   | 'investments'
   | 'free-spending'
   | 'checklist'
@@ -88,6 +89,15 @@ export interface FreeSpendingLog {
   note?: string;
 }
 
+export interface EmergencyFundLog {
+  id: string;
+  title: string;
+  type: 'deposit' | 'withdrawal';
+  amount: number;
+  date: string; // YYYY-MM-DD
+  note?: string;
+}
+
 export interface RemainingAllocation {
   id: string;
   purpose: string;
@@ -139,6 +149,7 @@ export interface PaymentCycle {
   actionItems: ActionChecklistItem[];
   savingsRecord?: WealthTransferRecord;
   investmentRecord?: WealthTransferRecord;
+  emergencyFundRecord?: WealthTransferRecord;
 }
 
 export interface BudgetPlan {
@@ -156,12 +167,15 @@ export interface BudgetPlan {
   savingsRule: AllocationRule;
   investmentsRule: AllocationRule;
   freeSpendingRule: AllocationRule;
+  emergencyFundRule?: AllocationRule;
   savingsGoals: SavingsGoal[];
   investments: InvestmentHolding[];
   freeSpendingLogs: FreeSpendingLog[];
+  emergencyFundLogs?: EmergencyFundLog[];
   remainingAllocations: RemainingAllocation[];
   priorSavings?: number;
   priorInvestments?: number;
+  priorEmergencyFund?: number;
   paymentCycles: PaymentCycle[];
   activeCycleId: string;
 }
@@ -192,8 +206,10 @@ export interface BudgetSummary {
   savingsAmount: number;
   investmentsAmount: number;
   freeSpendingAmount: number;
-  totalPlannedAllocations: number; // savings + investments + freeSpending
-  totalOutflows: number; // essentials + savings + investments + freeSpending
+  emergencyFundMonthly: number;
+  annualEmergencyFund: number;
+  totalPlannedAllocations: number; // savings + investments + freeSpending + emergencyFundMonthly
+  totalOutflows: number; // essentials + totalPlannedAllocations + goals/holdings deductions
   remainingBalance: number;
   monthlyWealthBuilding: number; // savings + investments
   annualSavings: number;
@@ -201,6 +217,11 @@ export interface BudgetSummary {
   annualWealthBuilding: number;
   emergencyFundTarget: number;
   emergencyFundCurrent: number;
+  priorEmergencyFund: number;
+  emergencyFundedThisMonth: number;
+  isEmergencyFundedThisMonth: boolean;
+  emergencyFundedDateThisMonth: string | null;
+  cyclesEmergencyFundedCount: number;
   freeSpendingUsed: number;
   freeSpendingLeft: number;
   remainingAllocatedTotal: number;

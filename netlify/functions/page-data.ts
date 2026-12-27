@@ -62,8 +62,10 @@ function buildSectionSlice(
     savingsRule: budget.savingsRule,
     investmentsRule: budget.investmentsRule,
     freeSpendingRule: budget.freeSpendingRule,
+    emergencyFundRule: budget.emergencyFundRule || { mode: 'fixed', value: 0 },
     priorSavings: budget.priorSavings || 0,
     priorInvestments: budget.priorInvestments || 0,
+    priorEmergencyFund: budget.priorEmergencyFund || 0,
     activeCycleId: budget.activeCycleId,
   };
 
@@ -85,6 +87,7 @@ function buildSectionSlice(
               actionItems: [],
               savingsRecord: c.savingsRecord,
               investmentRecord: c.investmentRecord,
+              emergencyFundRecord: c.emergencyFundRecord,
             }
       );
       return {
@@ -93,6 +96,7 @@ function buildSectionSlice(
           savingsGoals: budget.savingsGoals || [],
           investments: budget.investments || [],
           freeSpendingLogs: budget.freeSpendingLogs || [],
+          emergencyFundLogs: budget.emergencyFundLogs || [],
           remainingAllocations: budget.remainingAllocations || [],
           paymentCycles: minimalCycles,
         },
@@ -167,6 +171,30 @@ function buildSectionSlice(
         },
       };
 
+    case 'emergency-fund':
+      return {
+        budget: {
+          ...baseMeta,
+          savingsGoals: budget.savingsGoals || [],
+          investments: [],
+          freeSpendingLogs: [],
+          emergencyFundLogs: budget.emergencyFundLogs || [],
+          remainingAllocations: [],
+          paymentCycles: (budget.paymentCycles || []).map((c) => ({
+            id: c.id,
+            label: c.label,
+            year: c.year,
+            month: c.month,
+            createdAt: c.createdAt,
+            expensePayments: [],
+            actionItems: [],
+            savingsRecord: c.savingsRecord,
+            investmentRecord: c.investmentRecord,
+            emergencyFundRecord: c.emergencyFundRecord,
+          })),
+        },
+      };
+
     case 'investments':
       return {
         budget: {
@@ -205,8 +233,8 @@ function buildSectionSlice(
       return {
         budget: {
           ...baseMeta,
-          savingsGoals: [],
-          investments: [],
+          savingsGoals: budget.savingsGoals || [],
+          investments: budget.investments || [],
           freeSpendingLogs: [],
           remainingAllocations: [],
           paymentCycles: budget.paymentCycles || [],
@@ -220,6 +248,7 @@ function buildSectionSlice(
           savingsGoals: budget.savingsGoals || [],
           investments: budget.investments || [],
           freeSpendingLogs: budget.freeSpendingLogs || [],
+          emergencyFundLogs: budget.emergencyFundLogs || [],
           remainingAllocations: budget.remainingAllocations || [],
           paymentCycles: (budget.paymentCycles || []).map((c) => ({
             id: c.id,
@@ -231,6 +260,7 @@ function buildSectionSlice(
             actionItems: [],
             savingsRecord: c.savingsRecord,
             investmentRecord: c.investmentRecord,
+            emergencyFundRecord: c.emergencyFundRecord,
           })),
         },
       };
