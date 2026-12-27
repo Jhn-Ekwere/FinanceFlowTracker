@@ -180,6 +180,14 @@ export interface BudgetPlan {
   activeCycleId: string;
 }
 
+export interface ReminderNote {
+  id: string;
+  text: string;
+  done: boolean;
+  createdAt: string;
+  completedAt: string | null;
+}
+
 export interface UserSettings {
   userName: string;
   defaultCurrency: CurrencyCode;
@@ -188,6 +196,7 @@ export interface UserSettings {
   emailRemindersEnabled?: boolean; // default true
   remindDaysBefore?: number; // default 1 (0 = on due date, 1 = 1 day before, etc.)
   browserNotificationsEnabled?: boolean;
+  reminderNotes?: ReminderNote[];
 }
 
 export interface FinanceStoreState {

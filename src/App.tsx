@@ -149,6 +149,8 @@ export default function App() {
       unreadNotificationsCount={unreadNotificationsCount}
       onMarkNotificationRead={markNotificationRead}
       onMarkAllNotificationsRead={markAllNotificationsRead}
+      reminderNotes={settings.reminderNotes || []}
+      onUpdateReminderNotes={(reminderNotes) => updateSettings({ reminderNotes })}
       onSignOut={signOut}
       toast={toast}
     >

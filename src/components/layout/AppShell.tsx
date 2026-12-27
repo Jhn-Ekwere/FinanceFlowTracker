@@ -5,6 +5,7 @@ import {
   Bell,
   CalendarCheck2,
   CheckCheck,
+  CheckCircle2,
   Clock,
   FolderKanban,
   LayoutDashboard,
@@ -16,12 +17,16 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  StickyNote,
+  Trash2,
   TrendingUp,
   Wallet,
   X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   Select,
@@ -33,7 +38,8 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import type { AppNotification, AuthUser, BudgetMetaItem } from '@/services/api';
-import type { NavSection } from '@/types/finance';
+import type { NavSection, ReminderNote } from '@/types/finance';
+import { generateId } from '@/utils/finance';
 
 interface AppShellProps {
   activeSection: NavSection;
@@ -48,6 +54,8 @@ interface AppShellProps {
   unreadNotificationsCount: number;
   onMarkNotificationRead: (id: string) => void;
   onMarkAllNotificationsRead: () => void;
+  reminderNotes: ReminderNote[];
+  onUpdateReminderNotes: (notes: ReminderNote[]) => void;
   onSignOut: () => void;
   toast: string | null;
   children: React.ReactNode;
@@ -85,12 +93,52 @@ export function AppShell({
   unreadNotificationsCount,
   onMarkNotificationRead,
   onMarkAllNotificationsRead,
+  reminderNotes,
+  onUpdateReminderNotes,
   onSignOut,
   toast,
   children,
 }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [newNoteText, setNewNoteText] = useState('');
+
+  const pendingNotes = reminderNotes.filter((n) => !n.done);
+  const activeReminder = pendingNotes[0] || null;
+
+  const handleAddNote = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newNoteText.trim();
+    if (!clean) return;
+    const next: ReminderNote = {
+      id: generateId('note'),
+      text: clean,
+      done: false,
+      createdAt: new Date().toISOString(),
+      completedAt: null,
+    };
+    onUpdateReminderNotes([next, ...reminderNotes]);
+    setNewNoteText('');
+  };
+
+  const handleToggleNote = (id: string) => {
+    onUpdateReminderNotes(
+      reminderNotes.map((n) =>
+        n.id === id
+          ? {
+              ...n,
+              done: !n.done,
+              completedAt: !n.done ? new Date().toISOString() : null,
+            }
+          : n
+      )
+    );
+  };
+
+  const handleDeleteNote = (id: string) => {
+    onUpdateReminderNotes(reminderNotes.filter((n) => n.id !== id));
+  };
   const groups = ['Overview', 'Plan', 'Wealth & Spending', 'Tracking', 'System'];
 
   const renderNav = (onAfterClick?: () => void) => (
@@ -235,6 +283,126 @@ export function AppShell({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              {/* Gentle Reminder Note Popover */}
+              <Popover open={notesOpen} onOpenChange={setNotesOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={cn(
+                      'relative h-9 gap-2 px-2.5 sm:px-3',
+                      activeReminder
+                        ? 'border-amber-200 bg-amber-50/70 text-amber-900 hover:bg-amber-100/70'
+                        : 'text-muted-foreground'
+                    )}
+                    aria-label="Gentle reminder notes"
+                  >
+                    <StickyNote
+                      className={cn(
+                        'h-4 w-4 shrink-0',
+                        activeReminder ? 'text-amber-600' : 'text-muted-foreground'
+                      )}
+                    />
+                    <span className="hidden max-w-[160px] truncate text-xs font-medium md:inline">
+                      {activeReminder ? activeReminder.text : 'Add reminder'}
+                    </span>
+                    {pendingNotes.length > 0 && (
+                      <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-600 px-1 text-[10px] font-bold text-white tabular-nums">
+                        {pendingNotes.length}
+                      </span>
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-80 sm:w-96 p-0">
+                  <div className="border-b border-border px-4 py-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-semibold text-foreground">Gentle Reminders</p>
+                      <span className="text-[11px] text-muted-foreground tabular-nums">
+                        {pendingNotes.length} pending · {reminderNotes.length - pendingNotes.length}{' '}
+                        done
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      Jot down quick financial notes and check them off when accomplished.
+                    </p>
+                  </div>
+
+                  <form
+                    onSubmit={handleAddNote}
+                    className="flex items-center gap-2 border-b border-border/70 px-4 py-3"
+                  >
+                    <Input
+                      type="text"
+                      placeholder="Write a gentle reminder…"
+                      value={newNoteText}
+                      onChange={(e) => setNewNoteText(e.target.value)}
+                      className="h-8 text-xs"
+                    />
+                    <Button type="submit" size="sm" className="h-8 shrink-0 px-3 text-xs">
+                      Add
+                    </Button>
+                  </form>
+
+                  <div className="max-h-72 divide-y divide-border/70 overflow-y-auto">
+                    {reminderNotes.length === 0 ? (
+                      <p className="px-4 py-8 text-center text-xs text-muted-foreground">
+                        No reminder notes yet. Add one above!
+                      </p>
+                    ) : (
+                      reminderNotes.map((note) => (
+                        <div
+                          key={note.id}
+                          className={cn(
+                            'flex items-start justify-between gap-2.5 px-4 py-3 transition-colors hover:bg-muted/40',
+                            note.done && 'bg-emerald-50/30'
+                          )}
+                        >
+                          <div
+                            onClick={() => handleToggleNote(note.id)}
+                            className="flex flex-1 cursor-pointer items-start gap-2.5 min-w-0"
+                          >
+                            <Checkbox
+                              checked={note.done}
+                              onCheckedChange={() => handleToggleNote(note.id)}
+                              onClick={(e) => e.stopPropagation()}
+                              className="mt-0.5"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p
+                                className={cn(
+                                  'text-xs font-medium break-words',
+                                  note.done
+                                    ? 'text-muted-foreground line-through'
+                                    : 'text-foreground'
+                                )}
+                              >
+                                {note.text}
+                              </p>
+                              {note.done && (
+                                <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-primary">
+                                  <CheckCircle2 className="h-3 w-3" />
+                                  Accomplished
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDeleteNote(note.id)}
+                            className="h-7 w-7 shrink-0 text-muted-foreground hover:bg-rose-50 hover:text-destructive"
+                            aria-label="Delete note"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </PopoverContent>
+              </Popover>
+
               <Popover open={notifOpen} onOpenChange={setNotifOpen}>
                 <PopoverTrigger asChild>
                   <Button
