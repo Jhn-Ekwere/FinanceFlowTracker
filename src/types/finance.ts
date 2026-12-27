@@ -158,6 +158,8 @@ export interface BudgetPlan {
   investments: InvestmentHolding[];
   freeSpendingLogs: FreeSpendingLog[];
   remainingAllocations: RemainingAllocation[];
+  priorSavings?: number;
+  priorInvestments?: number;
   paymentCycles: PaymentCycle[];
   activeCycleId: string;
 }
@@ -205,6 +207,8 @@ export interface BudgetSummary {
   isInvestedThisMonth: boolean;
   savedDateThisMonth: string | null;
   investedDateThisMonth: string | null;
+  priorSavings: number;
+  priorInvestments: number;
   totalSavedSoFar: number;
   totalInvestedSoFar: number;
   totalWealthSoFar: number;

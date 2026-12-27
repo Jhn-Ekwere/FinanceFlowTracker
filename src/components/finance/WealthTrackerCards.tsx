@@ -32,6 +32,9 @@ export function WealthTrackerCards({
   const [editDate, setEditDate] = useState('');
   const [editNote, setEditNote] = useState('');
 
+  const [priorKind, setPriorKind] = useState<'savings' | 'investments' | null>(null);
+  const [priorAmount, setPriorAmount] = useState('');
+
   if (!activeCycle) return null;
 
   const toggleTransfer = (kind: 'savings' | 'investments') => {
@@ -105,6 +108,30 @@ export function WealthTrackerCards({
       editKind === 'savings' ? 'Savings record updated' : 'Investment record updated'
     );
     setEditKind(null);
+  };
+
+  const openPriorModal = (kind: 'savings' | 'investments') => {
+    const existing = kind === 'savings' ? summary.priorSavings : summary.priorInvestments;
+    setPriorKind(kind);
+    setPriorAmount(existing ? String(existing) : '');
+  };
+
+  const handleSavePrior = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!priorKind) return;
+    const numeric = Math.max(0, Number(priorAmount) || 0);
+    onUpdate(
+      (b) => ({
+        ...b,
+        ...(priorKind === 'savings'
+          ? { priorSavings: numeric }
+          : { priorInvestments: numeric }),
+      }),
+      priorKind === 'savings'
+        ? 'Previous savings balance updated'
+        : 'Previous investments balance updated'
+    );
+    setPriorKind(null);
   };
 
   const gridClass =
@@ -181,10 +208,21 @@ export function WealthTrackerCards({
                   </p>
                 </div>
                 <div>
-                  <p className="text-muted-foreground">
-                    Saved So Far ({summary.cyclesSavedCount}{' '}
-                    {summary.cyclesSavedCount === 1 ? 'month' : 'months'})
-                  </p>
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="text-muted-foreground">
+                      Saved So Far ({summary.cyclesSavedCount}{' '}
+                      {summary.cyclesSavedCount === 1 ? 'mo' : 'mos'})
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openPriorModal('savings')}
+                      className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                    >
+                      {summary.priorSavings > 0
+                        ? `Prior: ${fmt(summary.priorSavings)}`
+                        : '+ Add Previous'}
+                    </button>
+                  </div>
                   <p className="mt-0.5 text-base font-bold text-foreground tabular-nums">
                     {fmt(summary.totalSavedSoFar)}
                   </p>
@@ -263,10 +301,21 @@ export function WealthTrackerCards({
                   </p>
                 </div>
                 <div>
-                  <p className="text-muted-foreground">
-                    Invested So Far ({summary.cyclesInvestedCount}{' '}
-                    {summary.cyclesInvestedCount === 1 ? 'month' : 'months'})
-                  </p>
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="text-muted-foreground">
+                      Invested So Far ({summary.cyclesInvestedCount}{' '}
+                      {summary.cyclesInvestedCount === 1 ? 'mo' : 'mos'})
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openPriorModal('investments')}
+                      className="text-[11px] font-semibold text-indigo-700 hover:underline cursor-pointer"
+                    >
+                      {summary.priorInvestments > 0
+                        ? `Prior: ${fmt(summary.priorInvestments)}`
+                        : '+ Add Previous'}
+                    </button>
+                  </div>
                   <p className="mt-0.5 text-base font-bold text-foreground tabular-nums">
                     {fmt(summary.totalInvestedSoFar)}
                   </p>
@@ -320,6 +369,44 @@ export function WealthTrackerCards({
             <Button type="submit">
               {editKind === 'savings' ? 'Save as Saved' : 'Save as Invested'}
             </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(priorKind)}
+        onClose={() => setPriorKind(null)}
+        title={
+          priorKind === 'savings'
+            ? 'Previous Savings Balance'
+            : 'Previous Investments Balance'
+        }
+      >
+        <form onSubmit={handleSavePrior} className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            {priorKind === 'savings'
+              ? 'Enter the total savings you already had before tracking here. It will be added to your monthly saved totals.'
+              : 'Enter the total investments you already had before tracking here. It will be added to your monthly invested totals.'}
+          </p>
+          <div className="space-y-1.5">
+            <Label>
+              {priorKind === 'savings'
+                ? 'Previous Savings Amount'
+                : 'Previous Investments Amount'}
+            </Label>
+            <Input
+              type="number"
+              min={0}
+              value={priorAmount}
+              onChange={(e) => setPriorAmount(e.target.value)}
+              className="tabular-nums"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setPriorKind(null)}>
+              Cancel
+            </Button>
+            <Button type="submit">Save Balance</Button>
           </div>
         </form>
       </Modal>

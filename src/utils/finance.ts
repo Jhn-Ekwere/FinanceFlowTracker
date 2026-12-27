@@ -164,21 +164,27 @@ export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths =
     ? activeInvestRec?.actualAmount ?? investmentsAmount
     : 0;
 
-  let totalSavedSoFar = 0;
-  let totalInvestedSoFar = 0;
+  const priorSavings = Math.max(0, budget.priorSavings || 0);
+  const priorInvestments = Math.max(0, budget.priorInvestments || 0);
+
+  let cyclesSavedAmount = 0;
+  let cyclesInvestedAmount = 0;
   let cyclesSavedCount = 0;
   let cyclesInvestedCount = 0;
 
   for (const cyc of budget.paymentCycles) {
     if (cyc.savingsRecord?.completed) {
-      totalSavedSoFar += cyc.savingsRecord.actualAmount;
+      cyclesSavedAmount += cyc.savingsRecord.actualAmount;
       cyclesSavedCount += 1;
     }
     if (cyc.investmentRecord?.completed) {
-      totalInvestedSoFar += cyc.investmentRecord.actualAmount;
+      cyclesInvestedAmount += cyc.investmentRecord.actualAmount;
       cyclesInvestedCount += 1;
     }
   }
+
+  const totalSavedSoFar = priorSavings + cyclesSavedAmount;
+  const totalInvestedSoFar = priorInvestments + cyclesInvestedAmount;
 
   return {
     grossSalary,
@@ -209,6 +215,8 @@ export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths =
     isInvestedThisMonth,
     savedDateThisMonth: activeSavingsRec?.completedDate || null,
     investedDateThisMonth: activeInvestRec?.completedDate || null,
+    priorSavings,
+    priorInvestments,
     totalSavedSoFar,
     totalInvestedSoFar,
     totalWealthSoFar: totalSavedSoFar + totalInvestedSoFar,
