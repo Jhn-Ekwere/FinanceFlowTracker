@@ -1,11 +1,13 @@
 import React, { useRef, useState } from 'react';
 import {
+  Bell,
   CheckCircle2,
   Download,
   Eye,
   EyeOff,
   KeyRound,
   Loader2,
+  Mail,
   RotateCcw,
   Upload,
 } from 'lucide-react';
@@ -35,6 +37,7 @@ interface SettingsPageProps {
   onUpdateSettings: (updates: Partial<UserSettings>) => void;
   onChangeCurrency: (currency: CurrencyCode) => Promise<ExchangeRateResult | null>;
   onChangePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  onSendDueEmailNow: () => Promise<{ ok: boolean; dueCount: number; emailSent: boolean; message: string }>;
   onExport: () => void;
   onImport: (jsonText: string) => boolean;
   onResetDemo: () => void;
@@ -46,6 +49,7 @@ export function SettingsPage({
   onUpdateSettings,
   onChangeCurrency,
   onChangePassword,
+  onSendDueEmailNow,
   onExport,
   onImport,
   onResetDemo,
@@ -55,6 +59,8 @@ export function SettingsPage({
   const [convertingCurrency, setConvertingCurrency] = useState(false);
   const [conversionInfo, setConversionInfo] = useState<ExchangeRateResult | null>(null);
   const [conversionError, setConversionError] = useState<string | null>(null);
+  const [sendingReminder, setSendingReminder] = useState(false);
+  const [reminderFeedback, setReminderFeedback] = useState<string | null>(null);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -315,6 +321,119 @@ export function SettingsPage({
                 {pwLoading ? 'Updating password...' : 'Change Password'}
               </Button>
             </form>
+          </CardContent>
+        </Card>
+
+        {/* Payment Reminders & Cron Notifications */}
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <CardTitle>Essential Expense Reminders &amp; Notifications</CardTitle>
+                <CardDescription className="mt-1">
+                  Automated daily cron job (08:00 UTC) checks your Essential Expenses and sends email
+                  &amp; in-app alerts when payments are due or overdue.
+                </CardDescription>
+              </div>
+              <Badge variant={settings.emailRemindersEnabled !== false ? 'emerald' : 'neutral'}>
+                <Bell className="h-3 w-3" />
+                {settings.emailRemindersEnabled !== false ? 'Active' : 'Paused'}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-3">
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="email-reminders"
+                    checked={settings.emailRemindersEnabled !== false}
+                    onCheckedChange={(checked) =>
+                      onUpdateSettings({ emailRemindersEnabled: Boolean(checked) })
+                    }
+                  />
+                  <Label htmlFor="email-reminders" className="text-sm font-normal cursor-pointer">
+                    Send daily email reminders to <strong>{authUser.email}</strong>
+                  </Label>
+                </div>
+
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="browser-notifs"
+                    checked={Boolean(settings.browserNotificationsEnabled)}
+                    onCheckedChange={async (checked) => {
+                      const want = Boolean(checked);
+                      if (want && typeof Notification !== 'undefined') {
+                        const perm = await Notification.requestPermission();
+                        if (perm !== 'granted') {
+                          setReminderFeedback(
+                            'Browser notification permission was blocked. Allow notifications in your browser settings.'
+                          );
+                          return;
+                        }
+                      }
+                      onUpdateSettings({ browserNotificationsEnabled: want });
+                    }}
+                  />
+                  <Label htmlFor="browser-notifs" className="text-sm font-normal cursor-pointer">
+                    Enable desktop / browser notifications for due expenses
+                  </Label>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Remind Me Before Due Date</Label>
+                <Select
+                  value={String(settings.remindDaysBefore ?? 1)}
+                  onValueChange={(v) => onUpdateSettings({ remindDaysBefore: Number(v) })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="0">On the due date</SelectItem>
+                    <SelectItem value="1">1 day before due date</SelectItem>
+                    <SelectItem value="2">2 days before due date</SelectItem>
+                    <SelectItem value="3">3 days before due date</SelectItem>
+                    <SelectItem value="5">5 days before due date</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {reminderFeedback && (
+              <p className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs text-foreground">
+                {reminderFeedback}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Button
+                variant="outline"
+                disabled={sendingReminder}
+                onClick={async () => {
+                  setSendingReminder(true);
+                  setReminderFeedback(null);
+                  try {
+                    const res = await onSendDueEmailNow();
+                    setReminderFeedback(res.message);
+                  } catch (err) {
+                    setReminderFeedback(
+                      err instanceof Error ? err.message : 'Failed to check/send reminder'
+                    );
+                  } finally {
+                    setSendingReminder(false);
+                  }
+                }}
+              >
+                {sendingReminder ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Mail className="h-4 w-4" />
+                )}
+                {sendingReminder ? 'Checking due expenses…' : 'Check & Send Reminder Email Now'}
+              </Button>
+            </div>
           </CardContent>
         </Card>
 

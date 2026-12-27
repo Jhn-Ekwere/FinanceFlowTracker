@@ -124,15 +124,11 @@ export function DashboardPage({
           tone="indigo"
         />
         <StatCard
-          label="Remaining Balance"
-          value={fmt(summary.remainingBalance)}
-          subtext={
-            summary.remainingBalance >= 0
-              ? 'Available after all planned allocations'
-              : 'Budget deficit — review expenses'
-          }
+          label="Balance After Deductions"
+          value={fmt(summary.actualCashBalance)}
+          subtext={`Deducted: ${fmtFull(summary.totalActualDeductionsThisMonth)} · Planned left: ${fmtFull(summary.remainingBalance)}`}
           icon={<Sparkles className="h-5 w-5" />}
-          tone={summary.remainingBalance >= 0 ? 'amber' : 'rose'}
+          tone={summary.actualCashBalance >= 0 ? 'amber' : 'rose'}
         />
       </div>
 

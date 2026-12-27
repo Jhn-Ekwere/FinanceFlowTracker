@@ -169,6 +169,9 @@ export interface UserSettings {
   defaultCurrency: CurrencyCode;
   emergencyFundMonths: number; // default 3
   compactNumbers: boolean;
+  emailRemindersEnabled?: boolean; // default true
+  remindDaysBefore?: number; // default 1 (0 = on due date, 1 = 1 day before, etc.)
+  browserNotificationsEnabled?: boolean;
 }
 
 export interface FinanceStoreState {
@@ -214,4 +217,7 @@ export interface BudgetSummary {
   totalWealthSoFar: number;
   cyclesSavedCount: number;
   cyclesInvestedCount: number;
+  paidEssentialsThisMonth: number;
+  totalActualDeductionsThisMonth: number;
+  actualCashBalance: number;
 }

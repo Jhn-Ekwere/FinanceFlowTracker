@@ -37,18 +37,18 @@ export function WealthTrackerCards({
 
   if (!activeCycle) return null;
 
-  const toggleTransfer = (kind: 'savings' | 'investments') => {
+  const markCompleted = (kind: 'savings' | 'investments') => {
     const field = kind === 'savings' ? 'savingsRecord' : 'investmentRecord';
     const planned = kind === 'savings' ? summary.savingsAmount : summary.investmentsAmount;
     const existing = activeCycle[field];
-    const nextCompleted = !existing?.completed;
+    if (existing?.completed) return;
     const today = getTodayISO();
 
     const nextRecord: WealthTransferRecord = {
       plannedAmount: planned,
-      actualAmount: nextCompleted ? planned : 0,
-      completed: nextCompleted,
-      completedDate: nextCompleted ? today : null,
+      actualAmount: planned,
+      completed: true,
+      completedDate: today,
       dueDate: existing?.dueDate || toISODate(activeCycle.year, activeCycle.month, 3),
       note: existing?.note || '',
     };
@@ -60,13 +60,9 @@ export function WealthTrackerCards({
           cyc.id === activeCycle.id ? { ...cyc, [field]: nextRecord } : cyc
         ),
       }),
-      nextCompleted
-        ? kind === 'savings'
-          ? `Marked ${activeCycle.label} savings (${fmt(nextRecord.actualAmount)}) as saved`
-          : `Marked ${activeCycle.label} investment (${fmt(nextRecord.actualAmount)}) as invested`
-        : kind === 'savings'
-        ? `Marked ${activeCycle.label} savings as not yet saved`
-        : `Marked ${activeCycle.label} investment as not yet invested`
+      kind === 'savings'
+        ? `Marked ${activeCycle.label} savings (${fmt(nextRecord.actualAmount)}) as saved`
+        : `Marked ${activeCycle.label} investment (${fmt(nextRecord.actualAmount)}) as invested`
     );
   };
 
@@ -204,13 +200,11 @@ export function WealthTrackerCards({
               {/* Row 3: Clean Action Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant={summary.isSavedThisMonth ? 'secondary' : 'default'}
-                    onClick={() => toggleTransfer('savings')}
-                  >
-                    {summary.isSavedThisMonth ? 'Undo Saved' : 'Mark Saved'}
-                  </Button>
+                  {!summary.isSavedThisMonth && (
+                    <Button size="sm" onClick={() => markCompleted('savings')}>
+                      Mark Saved
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     variant="outline"
@@ -300,13 +294,11 @@ export function WealthTrackerCards({
               {/* Row 3: Clean Action Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant={summary.isInvestedThisMonth ? 'secondary' : 'default'}
-                    onClick={() => toggleTransfer('investments')}
-                  >
-                    {summary.isInvestedThisMonth ? 'Undo Invested' : 'Mark Invested'}
-                  </Button>
+                  {!summary.isInvestedThisMonth && (
+                    <Button size="sm" onClick={() => markCompleted('investments')}>
+                      Mark Invested
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     variant="outline"

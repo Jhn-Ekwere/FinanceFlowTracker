@@ -56,6 +56,11 @@ export default function App() {
     meta,
     pageLoading,
     pageData,
+    notifications,
+    unreadNotificationsCount,
+    markNotificationRead,
+    markAllNotificationsRead,
+    sendDueEmailNow,
     toast,
     signIn,
     signUp,
@@ -139,6 +144,10 @@ export default function App() {
       onQuickCreateBudget={handleQuickCreateBudget}
       overdueCount={meta.overdueCount}
       authUser={authUser}
+      notifications={notifications}
+      unreadNotificationsCount={unreadNotificationsCount}
+      onMarkNotificationRead={markNotificationRead}
+      onMarkAllNotificationsRead={markAllNotificationsRead}
       onSignOut={signOut}
       toast={toast}
     >
@@ -212,6 +221,7 @@ export default function App() {
               onUpdateSettings={updateSettings}
               onChangeCurrency={changeDefaultCurrency}
               onChangePassword={changePassword}
+              onSendDueEmailNow={sendDueEmailNow}
               onExport={exportData}
               onImport={importData}
               onResetDemo={resetToDemo}

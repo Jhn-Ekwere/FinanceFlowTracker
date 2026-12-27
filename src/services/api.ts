@@ -42,6 +42,24 @@ export interface PageDataResponse {
   settings?: UserSettings;
 }
 
+export interface AppNotification {
+  id: string;
+  type: 'due_soon' | 'due_today' | 'overdue';
+  title: string;
+  message: string;
+  expenseName: string;
+  amount: number;
+  currency: CurrencyCode;
+  dueDate: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface NotificationsResponse {
+  notifications: AppNotification[];
+  unreadCount: number;
+}
+
 export interface AuthResponse {
   user: AuthUser;
   state: FinanceStoreState | null;
@@ -230,5 +248,37 @@ export function apiPatchPageData(
   return requestJson<{ ok: boolean; updatedAt: string }>('/page-data', {
     method: 'PATCH',
     body: JSON.stringify(payload),
+  });
+}
+
+export function apiGetNotifications(): Promise<NotificationsResponse> {
+  return requestJson<NotificationsResponse>('/notifications', {
+    method: 'GET',
+  });
+}
+
+export function apiMarkNotificationRead(id: string): Promise<{ ok: boolean }> {
+  return requestJson<{ ok: boolean }>('/notifications', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'mark_read', id }),
+  });
+}
+
+export function apiMarkAllNotificationsRead(): Promise<{ ok: boolean }> {
+  return requestJson<{ ok: boolean }>('/notifications', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'mark_all_read' }),
+  });
+}
+
+export function apiSendDueEmailNow(): Promise<{
+  ok: boolean;
+  dueCount: number;
+  emailSent: boolean;
+  message: string;
+}> {
+  return requestJson('/notifications', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'send_due_email_now' }),
   });
 }

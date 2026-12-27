@@ -187,6 +187,15 @@ export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths =
   const totalSavedSoFar = priorSavings + cyclesSavedAmount;
   const totalInvestedSoFar = priorInvestments + cyclesInvestedAmount;
 
+  const paidEssentialsThisMonth = (activeCycle?.expensePayments || [])
+    .filter((p) => p.status === 'paid')
+    .reduce((sum, p) => sum + p.amount, 0);
+
+  const totalActualDeductionsThisMonth =
+    paidEssentialsThisMonth + savedThisMonth + investedThisMonth + freeSpendingUsed;
+
+  const actualCashBalance = totalIncome - totalActualDeductionsThisMonth;
+
   return {
     grossSalary,
     statutoryDeductions,
@@ -223,6 +232,9 @@ export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths =
     totalWealthSoFar: totalSavedSoFar + totalInvestedSoFar,
     cyclesSavedCount,
     cyclesInvestedCount,
+    paidEssentialsThisMonth,
+    totalActualDeductionsThisMonth,
+    actualCashBalance,
   };
 }
 

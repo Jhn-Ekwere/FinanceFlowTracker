@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import {
+  AlertTriangle,
   BarChart3,
+  Bell,
   CalendarCheck2,
+  CheckCheck,
+  Clock,
   FolderKanban,
   LayoutDashboard,
   LogOut,
@@ -17,6 +21,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   Select,
   SelectContent,
@@ -26,7 +31,7 @@ import {
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
-import type { AuthUser, BudgetMetaItem } from '@/services/api';
+import type { AppNotification, AuthUser, BudgetMetaItem } from '@/services/api';
 import type { NavSection } from '@/types/finance';
 
 interface AppShellProps {
@@ -38,6 +43,10 @@ interface AppShellProps {
   onQuickCreateBudget: () => void;
   overdueCount: number;
   authUser: AuthUser;
+  notifications: AppNotification[];
+  unreadNotificationsCount: number;
+  onMarkNotificationRead: (id: string) => void;
+  onMarkAllNotificationsRead: () => void;
   onSignOut: () => void;
   toast: string | null;
   children: React.ReactNode;
@@ -70,11 +79,16 @@ export function AppShell({
   onQuickCreateBudget,
   overdueCount,
   authUser,
+  notifications,
+  unreadNotificationsCount,
+  onMarkNotificationRead,
+  onMarkAllNotificationsRead,
   onSignOut,
   toast,
   children,
 }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const groups = ['Overview', 'Plan', 'Wealth & Spending', 'Tracking', 'System'];
 
   const renderNav = (onAfterClick?: () => void) => (
@@ -219,7 +233,86 @@ export function AppShell({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-           
+              <Popover open={notifOpen} onOpenChange={setNotifOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="relative"
+                    aria-label="Payment notifications"
+                  >
+                    <Bell className="h-4 w-4" />
+                    {unreadNotificationsCount > 0 && (
+                      <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white tabular-nums">
+                        {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
+                      </span>
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-80 p-0">
+                  <div className="flex items-center justify-between border-b border-border px-4 py-3">
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">Payment Alerts</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Due &amp; overdue essential expenses
+                      </p>
+                    </div>
+                    {unreadNotificationsCount > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={onMarkAllNotificationsRead}
+                        className="h-7 px-2 text-xs text-primary"
+                      >
+                        <CheckCheck className="h-3.5 w-3.5" />
+                        Mark all
+                      </Button>
+                    )}
+                  </div>
+                  <div className="max-h-72 divide-y divide-border/70 overflow-y-auto">
+                    {notifications.length === 0 ? (
+                      <p className="px-4 py-8 text-center text-xs text-muted-foreground">
+                        You're all caught up — no due expense alerts.
+                      </p>
+                    ) : (
+                      notifications.map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => {
+                            if (!n.read) onMarkNotificationRead(n.id);
+                            setNotifOpen(false);
+                            onNavigate('checklist');
+                          }}
+                          className={cn(
+                            'flex w-full items-start gap-2.5 px-4 py-3 text-left transition-colors hover:bg-muted/50 cursor-pointer',
+                            !n.read && 'bg-emerald-50/40'
+                          )}
+                        >
+                          <div className="mt-0.5 shrink-0">
+                            {n.type === 'overdue' ? (
+                              <AlertTriangle className="h-4 w-4 text-rose-600" />
+                            ) : (
+                              <Clock className="h-4 w-4 text-amber-600" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="truncate text-xs font-semibold text-foreground">
+                                {n.title}
+                              </p>
+                              {!n.read && (
+                                <span className="h-2 w-2 shrink-0 rounded-full bg-primary" />
+                              )}
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-muted-foreground">{n.message}</p>
+                          </div>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </PopoverContent>
+              </Popover>
 
               <Button onClick={onQuickCreateBudget}>
                 <Plus className="h-4 w-4" />

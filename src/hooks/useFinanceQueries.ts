@@ -1,18 +1,23 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createBlankBudget, createInitialStoreState } from '@/data/seed';
 import {
   apiChangePassword,
   apiGetMe,
+  apiGetNotifications,
   apiGetPageData,
   apiGetWorkspace,
   apiGetWorkspaceMeta,
   apiLogin,
   apiLogout,
+  apiMarkAllNotificationsRead,
+  apiMarkNotificationRead,
   apiPatchPageData,
   apiRegister,
+  apiSendDueEmailNow,
   apiVerifyEmail,
   type AuthUser,
+  type NotificationsResponse,
   type PageDataResponse,
 } from '@/services/api';
 import { fetchExchangeRate, type ExchangeRateResult } from '@/services/exchangeRates';
@@ -118,6 +123,69 @@ export function useFinanceApp(activeSection: NavSection) {
     enabled: Boolean(authUser && activeBudgetId),
     staleTime: 30_000,
   });
+
+  // 3b. In-app due-expense notifications query
+  const notificationsQuery = useQuery<NotificationsResponse>({
+    queryKey: ['notifications'],
+    queryFn: apiGetNotifications,
+    enabled: Boolean(authUser),
+    staleTime: 60_000,
+  });
+
+  const shownBrowserNotifIds = useRef<Set<string>>(new Set());
+
+  // Trigger native browser notification for new unread due alerts when user opted in
+  useEffect(() => {
+    if (!metaQuery.data?.settings?.browserNotificationsEnabled) return;
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    const unread = (notificationsQuery.data?.notifications || []).filter((n) => !n.read);
+    for (const item of unread.slice(0, 3)) {
+      if (shownBrowserNotifIds.current.has(item.id)) continue;
+      shownBrowserNotifIds.current.add(item.id);
+      try {
+        new Notification(item.title, {
+          body: item.message,
+          icon: '/favicon.svg',
+        });
+      } catch {
+        // ignore notification errors
+      }
+    }
+  }, [notificationsQuery.data?.notifications, metaQuery.data?.settings?.browserNotificationsEnabled]);
+
+  const markNotificationRead = useCallback(
+    async (id: string) => {
+      queryClient.setQueryData<NotificationsResponse>(['notifications'], (prev) => {
+        if (!prev) return prev;
+        const nextList = prev.notifications.map((n) => (n.id === id ? { ...n, read: true } : n));
+        return {
+          notifications: nextList,
+          unreadCount: nextList.filter((n) => !n.read).length,
+        };
+      });
+      await apiMarkNotificationRead(id).catch(() => {});
+    },
+    [queryClient]
+  );
+
+  const markAllNotificationsRead = useCallback(async () => {
+    queryClient.setQueryData<NotificationsResponse>(['notifications'], (prev) =>
+      prev
+        ? {
+            notifications: prev.notifications.map((n) => ({ ...n, read: true })),
+            unreadCount: 0,
+          }
+        : prev
+    );
+    await apiMarkAllNotificationsRead().catch(() => {});
+  }, [queryClient]);
+
+  const sendDueEmailNow = useCallback(async () => {
+    const res = await apiSendDueEmailNow();
+    queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    notify(res.message);
+    return res;
+  }, [notify, queryClient]);
 
   // 4. Granular partial budget update mutation (sends ONLY changed fields)
   const patchBudgetMutation = useMutation({
@@ -488,6 +556,11 @@ export function useFinanceApp(activeSection: NavSection) {
     pageLoading: pageQuery.isPending,
     pageFetching: pageQuery.isFetching,
     pageData: pageQuery.data ?? null,
+    notifications: notificationsQuery.data?.notifications ?? [],
+    unreadNotificationsCount: notificationsQuery.data?.unreadCount ?? 0,
+    markNotificationRead,
+    markAllNotificationsRead,
+    sendDueEmailNow,
     syncStatus,
     toast,
     signIn,

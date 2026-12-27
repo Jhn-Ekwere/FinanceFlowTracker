@@ -134,3 +134,83 @@ export function sendPasswordChangedNoticeEmail(email: string, name: string) {
     `,
   });
 }
+
+export interface DueExpenseEmailItem {
+  name: string;
+  amountFormatted: string;
+  dueDate: string;
+  periodLabel: string;
+  status: 'overdue' | 'due_today' | 'due_soon';
+}
+
+export function sendDueExpensesReminderEmail(
+  email: string,
+  name: string,
+  budgetName: string,
+  items: DueExpenseEmailItem[]
+) {
+  const count = items.length;
+  const rowsHtml = items
+    .map((item) => {
+      const badgeBg =
+        item.status === 'overdue'
+          ? '#ffe4e6; color: #be123c'
+          : item.status === 'due_today'
+          ? '#fef3c7; color: #b45309'
+          : '#e0f2fe; color: #0369a1';
+      const badgeLabel =
+        item.status === 'overdue'
+          ? 'Overdue'
+          : item.status === 'due_today'
+          ? 'Due Today'
+          : 'Due Soon';
+      return `
+        <tr>
+          <td style="padding: 10px 8px; border-bottom: 1px solid #e2e8f0; font-size: 14px; font-weight: 600; color: #0f172a;">${item.name}</td>
+          <td style="padding: 10px 8px; border-bottom: 1px solid #e2e8f0; font-size: 13px; color: #475569;">${item.dueDate}</td>
+          <td style="padding: 10px 8px; border-bottom: 1px solid #e2e8f0; font-size: 14px; font-weight: 700; text-align: right; color: #0f172a;">${item.amountFormatted}</td>
+          <td style="padding: 10px 8px; border-bottom: 1px solid #e2e8f0; text-align: right;">
+            <span style="display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: ${badgeBg};">${badgeLabel}</span>
+          </td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  const textLines = items
+    .map((i) => `- ${i.name}: ${i.amountFormatted} (Due ${i.dueDate} · ${i.status.replace('_', ' ')})`)
+    .join('\n');
+
+  return sendMail({
+    to: email,
+    subject: `Payment Reminder: ${count} essential ${count === 1 ? 'expense' : 'expenses'} due (${budgetName})`,
+    text: `Hi ${name},\n\nYou have ${count} essential ${count === 1 ? 'expense' : 'expenses'} due for payment in "${budgetName}":\n\n${textLines}\n\nOpen FinanceFlowTracker to mark them as paid.`,
+    html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #0f172a;">
+        <div style="background: #059669; color: #ffffff; padding: 16px 20px; border-radius: 12px 12px 0 0; font-weight: 700; font-size: 18px;">
+          FinanceFlowTracker · Payment Reminder
+        </div>
+        <div style="border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 12px 12px; padding: 24px; background: #ffffff;">
+          <p style="margin: 0 0 10px; font-size: 15px;">Hi ${name},</p>
+          <p style="margin: 0 0 18px; font-size: 14px; color: #475569;">
+            You have <strong>${count} essential ${count === 1 ? 'expense' : 'expenses'}</strong> requiring attention in <strong>${budgetName}</strong>:
+          </p>
+          <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+              <tr style="background: #f8fafc; text-align: left; font-size: 11px; text-transform: uppercase; color: #64748b;">
+                <th style="padding: 8px;">Expense</th>
+                <th style="padding: 8px;">Due Date</th>
+                <th style="padding: 8px; text-align: right;">Amount</th>
+                <th style="padding: 8px; text-align: right;">Status</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+          <p style="margin: 20px 0 0; font-size: 12px; color: #64748b;">
+            Sign in to FinanceFlowTracker → Payment Checklist to mark these expenses as paid or adjust your reminder settings.
+          </p>
+        </div>
+      </div>
+    `,
+  });
+}

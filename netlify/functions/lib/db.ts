@@ -36,6 +36,22 @@ export interface OtpDoc {
   createdAt: string;
 }
 
+export interface NotificationDoc {
+  _id?: ObjectId;
+  userId: string;
+  dedupeKey: string;
+  type: 'due_soon' | 'due_today' | 'overdue';
+  title: string;
+  message: string;
+  expenseName: string;
+  amount: number;
+  currency: string;
+  dueDate: string;
+  read: boolean;
+  createdAt: string;
+  expiresAt: Date;
+}
+
 let cachedClient: MongoClient | null = null;
 let cachedDb: Db | null = null;
 let indexesEnsured = false;
@@ -71,6 +87,8 @@ export async function getDb(): Promise<Db> {
       db.collection('auth_rate_limits').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
       db.collection('auth_otps').createIndex({ email: 1, purpose: 1 }, { unique: true }),
       db.collection('auth_otps').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+      db.collection('notifications').createIndex({ userId: 1, dedupeKey: 1 }, { unique: true }),
+      db.collection('notifications').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     ]).catch((err) => {
       console.error('Index creation warning:', err);
     });
@@ -92,6 +110,11 @@ export async function getWorkspacesCollection(): Promise<Collection<WorkspaceDoc
 export async function getOtpsCollection(): Promise<Collection<OtpDoc>> {
   const db = await getDb();
   return db.collection<OtpDoc>('auth_otps');
+}
+
+export async function getNotificationsCollection(): Promise<Collection<NotificationDoc>> {
+  const db = await getDb();
+  return db.collection<NotificationDoc>('notifications');
 }
 
 export async function checkAndIncrementRateLimit(
