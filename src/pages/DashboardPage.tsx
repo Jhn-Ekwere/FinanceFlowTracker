@@ -13,6 +13,7 @@ import {
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { WealthTrackerCards } from '@/components/finance/WealthTrackerCards';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { SectionHeader, StatCard } from '@/components/ui/Primitives';
@@ -38,6 +39,7 @@ interface DashboardPageProps {
   summary: BudgetSummary;
   compactNumbers: boolean;
   emergencyFundMonths: number;
+  onUpdate: (updater: (b: BudgetPlan) => BudgetPlan, msg?: string) => void;
   onNavigate: (section: NavSection) => void;
 }
 
@@ -48,6 +50,7 @@ export function DashboardPage({
   summary,
   compactNumbers,
   emergencyFundMonths,
+  onUpdate,
   onNavigate,
 }: DashboardPageProps) {
   const fmt = (n: number) => formatCurrency(n, budget.currency, compactNumbers);
@@ -132,6 +135,9 @@ export function DashboardPage({
           tone={summary.remainingBalance >= 0 ? 'amber' : 'rose'}
         />
       </div>
+
+      {/* Clickable Savings & Investments Execution Tracker (This Month vs So Far) */}
+      <WealthTrackerCards budget={budget} summary={summary} onUpdate={onUpdate} />
 
       {/* Recommendation & Emergency Fund Banner */}
       <Card className="border-emerald-200/80 bg-gradient-to-r from-emerald-50/90 via-card to-teal-50/70">

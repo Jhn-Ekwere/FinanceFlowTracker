@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Edit3, Plus, Trash2, TrendingUp } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { WealthTrackerCards } from '@/components/finance/WealthTrackerCards';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -155,18 +156,20 @@ export function InvestmentsPage({ budget, summary, onUpdate }: InvestmentsPagePr
           tone="indigo"
         />
         <StatCard
-          label="Current Portfolio Value"
-          value={fmt(totalPortfolioValue)}
-          subtext={`${budget.investments.length} active holdings`}
-          tone="emerald"
+          label="Invested This Month"
+          value={fmt(summary.investedThisMonth)}
+          subtext={summary.isInvestedThisMonth ? 'Completed for this cycle' : 'Not marked invested yet'}
+          tone={summary.isInvestedThisMonth ? 'indigo' : 'amber'}
         />
         <StatCard
-          label="5-Year Projection (12% p.a.)"
-          value={fmt(projected5Year)}
-          subtext="Assuming consistent monthly deposits"
-          tone="teal"
+          label="Total Invested So Far"
+          value={fmt(summary.totalInvestedSoFar)}
+          subtext={`Across ${summary.cyclesInvestedCount} completed ${summary.cyclesInvestedCount === 1 ? 'month' : 'months'} · 5yr est. ${fmt(projected5Year)}`}
+          tone="emerald"
         />
       </div>
+
+      <WealthTrackerCards budget={budget} summary={summary} onUpdate={onUpdate} show="investments" />
 
       <AllocationRuleEditor
         label="Investments"

@@ -118,6 +118,15 @@ export interface ActionChecklistItem {
   completed: boolean;
 }
 
+export interface WealthTransferRecord {
+  plannedAmount: number;
+  actualAmount: number;
+  completed: boolean;
+  completedDate: string | null;
+  dueDate: string;
+  note?: string;
+}
+
 export interface PaymentCycle {
   id: string;
   label: string; // e.g. "December 2026"
@@ -126,6 +135,8 @@ export interface PaymentCycle {
   createdAt: string;
   expensePayments: ExpensePaymentRecord[];
   actionItems: ActionChecklistItem[];
+  savingsRecord?: WealthTransferRecord;
+  investmentRecord?: WealthTransferRecord;
 }
 
 export interface BudgetPlan {
@@ -187,4 +198,16 @@ export interface BudgetSummary {
   freeSpendingLeft: number;
   remainingAllocatedTotal: number;
   remainingUnallocated: number;
+  // Actual execution tracking (this month vs cumulative across all cycles)
+  savedThisMonth: number;
+  investedThisMonth: number;
+  isSavedThisMonth: boolean;
+  isInvestedThisMonth: boolean;
+  savedDateThisMonth: string | null;
+  investedDateThisMonth: string | null;
+  totalSavedSoFar: number;
+  totalInvestedSoFar: number;
+  totalWealthSoFar: number;
+  cyclesSavedCount: number;
+  cyclesInvestedCount: number;
 }

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Edit3, PiggyBank, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { WealthTrackerCards } from '@/components/finance/WealthTrackerCards';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -182,19 +183,21 @@ export function SavingsPage({ budget, summary, onUpdate }: SavingsPageProps) {
           tone="emerald"
         />
         <StatCard
-          label="Emergency Fund Saved"
-          value={fmt(summary.emergencyFundCurrent)}
-          subtext={`Target: ${fmt(summary.emergencyFundTarget)}`}
+          label="Saved This Month"
+          value={fmt(summary.savedThisMonth)}
+          subtext={summary.isSavedThisMonth ? 'Completed for this cycle' : 'Not marked saved yet'}
           icon={<ShieldCheck className="h-5 w-5" />}
-          tone="teal"
+          tone={summary.isSavedThisMonth ? 'emerald' : 'amber'}
         />
         <StatCard
-          label="Remaining Budget Balance"
-          value={fmt(summary.remainingBalance)}
-          subtext={`Unallocated: ${fmt(summary.remainingUnallocated)}`}
-          tone={summary.remainingUnallocated >= 0 ? 'amber' : 'rose'}
+          label="Total Saved So Far"
+          value={fmt(summary.totalSavedSoFar)}
+          subtext={`Across ${summary.cyclesSavedCount} completed ${summary.cyclesSavedCount === 1 ? 'month' : 'months'}`}
+          tone="teal"
         />
       </div>
+
+      <WealthTrackerCards budget={budget} summary={summary} onUpdate={onUpdate} show="savings" />
 
       <AllocationRuleEditor
         label="Savings"

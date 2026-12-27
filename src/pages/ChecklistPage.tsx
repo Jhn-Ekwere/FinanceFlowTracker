@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { WealthTrackerCards } from '@/components/finance/WealthTrackerCards';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DatePicker, DateRangePicker } from '@/components/ui/date-picker';
@@ -335,6 +336,9 @@ export function ChecklistPage({ budget, summary, onUpdate }: ChecklistPageProps)
           tone={overdueItems.length > 0 ? 'rose' : 'teal'}
         />
       </div>
+
+      {/* Savings & Investments Execution Tracker */}
+      <WealthTrackerCards budget={budget} summary={summary} onUpdate={onUpdate} />
 
       <Card className="overflow-hidden">
         <CardHeader className="flex flex-col gap-3 border-b border-border/70 sm:flex-row sm:items-center sm:justify-between">

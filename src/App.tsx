@@ -112,6 +112,7 @@ export default function App() {
           summary={summary}
           compactNumbers={state.settings.compactNumbers}
           emergencyFundMonths={state.settings.emergencyFundMonths}
+          onUpdate={updateActiveBudget}
           onNavigate={setSection}
         />
       )}

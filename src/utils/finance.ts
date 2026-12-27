@@ -149,6 +149,37 @@ export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths =
   const remainingAllocatedTotal = budget.remainingAllocations.reduce((sum, r) => sum + r.amount, 0);
   const remainingUnallocated = remainingBalance - remainingAllocatedTotal;
 
+  const activeCycle =
+    budget.paymentCycles.find((c) => c.id === budget.activeCycleId) || budget.paymentCycles[0];
+
+  const activeSavingsRec = activeCycle?.savingsRecord;
+  const activeInvestRec = activeCycle?.investmentRecord;
+
+  const isSavedThisMonth = Boolean(activeSavingsRec?.completed);
+  const isInvestedThisMonth = Boolean(activeInvestRec?.completed);
+  const savedThisMonth = isSavedThisMonth
+    ? activeSavingsRec?.actualAmount ?? savingsAmount
+    : 0;
+  const investedThisMonth = isInvestedThisMonth
+    ? activeInvestRec?.actualAmount ?? investmentsAmount
+    : 0;
+
+  let totalSavedSoFar = 0;
+  let totalInvestedSoFar = 0;
+  let cyclesSavedCount = 0;
+  let cyclesInvestedCount = 0;
+
+  for (const cyc of budget.paymentCycles) {
+    if (cyc.savingsRecord?.completed) {
+      totalSavedSoFar += cyc.savingsRecord.actualAmount;
+      cyclesSavedCount += 1;
+    }
+    if (cyc.investmentRecord?.completed) {
+      totalInvestedSoFar += cyc.investmentRecord.actualAmount;
+      cyclesInvestedCount += 1;
+    }
+  }
+
   return {
     grossSalary,
     statutoryDeductions,
@@ -172,6 +203,17 @@ export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths =
     freeSpendingLeft,
     remainingAllocatedTotal,
     remainingUnallocated,
+    savedThisMonth,
+    investedThisMonth,
+    isSavedThisMonth,
+    isInvestedThisMonth,
+    savedDateThisMonth: activeSavingsRec?.completedDate || null,
+    investedDateThisMonth: activeInvestRec?.completedDate || null,
+    totalSavedSoFar,
+    totalInvestedSoFar,
+    totalWealthSoFar: totalSavedSoFar + totalInvestedSoFar,
+    cyclesSavedCount,
+    cyclesInvestedCount,
   };
 }
 
@@ -310,5 +352,19 @@ export function buildPaymentCycleFromBudget(
     createdAt: new Date().toISOString(),
     expensePayments,
     actionItems,
+    savingsRecord: {
+      plannedAmount: summary.savingsAmount,
+      actualAmount: summary.savingsAmount,
+      completed: false,
+      completedDate: null,
+      dueDate: toISODate(year, month, 3),
+    },
+    investmentRecord: {
+      plannedAmount: summary.investmentsAmount,
+      actualAmount: summary.investmentsAmount,
+      completed: false,
+      completedDate: null,
+      dueDate: toISODate(year, month, 3),
+    },
   };
 }
