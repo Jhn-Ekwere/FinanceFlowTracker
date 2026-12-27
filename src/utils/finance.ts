@@ -67,10 +67,11 @@ export function formatCurrency(amount: number, currency: CurrencyCode = 'NGN', c
     return `${sign}${cfg.symbol}${(abs / 1_000).toFixed(1)}k`;
   }
 
+  const hasDecimals = Math.abs(abs - Math.round(abs)) > 0.004 && abs < 10000;
   const formatted = new Intl.NumberFormat('en-US', {
-    maximumFractionDigits: 0,
-    minimumFractionDigits: 0,
-  }).format(Math.round(abs));
+    maximumFractionDigits: hasDecimals ? 2 : 0,
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+  }).format(hasDecimals ? abs : Math.round(abs));
 
   return `${sign}${cfg.symbol}${formatted}`;
 }
@@ -374,5 +375,86 @@ export function buildPaymentCycleFromBudget(
       completedDate: null,
       dueDate: toISODate(year, month, 3),
     },
+  };
+}
+
+function roundConverted(amount: number, rate: number, targetCurrency: CurrencyCode): number {
+  const raw = amount * rate;
+  // Whole-number rounding for high-nominal currencies, 2-decimal precision for USD/EUR/GBP/CAD etc.
+  if (targetCurrency === 'NGN' || targetCurrency === 'KES') {
+    return Math.round(raw);
+  }
+  return Math.round(raw * 100) / 100;
+}
+
+export function convertBudgetCurrency(
+  budget: BudgetPlan,
+  targetCurrency: CurrencyCode,
+  rate: number
+): BudgetPlan {
+  if (budget.currency === targetCurrency || rate === 1) {
+    return { ...budget, currency: targetCurrency };
+  }
+
+  const conv = (n: number) => roundConverted(n, rate, targetCurrency);
+
+  return {
+    ...budget,
+    currency: targetCurrency,
+    updatedAt: new Date().toISOString(),
+    incomeItems: budget.incomeItems.map((i) => ({ ...i, amount: conv(i.amount) })),
+    essentialExpenses: budget.essentialExpenses.map((e) => ({ ...e, amount: conv(e.amount) })),
+    savingsRule:
+      budget.savingsRule.mode === 'fixed'
+        ? { ...budget.savingsRule, value: conv(budget.savingsRule.value) }
+        : budget.savingsRule,
+    investmentsRule:
+      budget.investmentsRule.mode === 'fixed'
+        ? { ...budget.investmentsRule, value: conv(budget.investmentsRule.value) }
+        : budget.investmentsRule,
+    freeSpendingRule:
+      budget.freeSpendingRule.mode === 'fixed'
+        ? { ...budget.freeSpendingRule, value: conv(budget.freeSpendingRule.value) }
+        : budget.freeSpendingRule,
+    savingsGoals: budget.savingsGoals.map((g) => ({
+      ...g,
+      targetAmount: conv(g.targetAmount),
+      currentAmount: conv(g.currentAmount),
+      monthlyContribution: conv(g.monthlyContribution),
+    })),
+    investments: budget.investments.map((inv) => ({
+      ...inv,
+      monthlyAllocation: conv(inv.monthlyAllocation),
+      currentValue: conv(inv.currentValue),
+    })),
+    freeSpendingLogs: budget.freeSpendingLogs.map((l) => ({ ...l, amount: conv(l.amount) })),
+    remainingAllocations: budget.remainingAllocations.map((r) => ({
+      ...r,
+      amount: conv(r.amount),
+    })),
+    priorSavings: budget.priorSavings ? conv(budget.priorSavings) : 0,
+    priorInvestments: budget.priorInvestments ? conv(budget.priorInvestments) : 0,
+    paymentCycles: budget.paymentCycles.map((cyc) => ({
+      ...cyc,
+      expensePayments: cyc.expensePayments.map((p) => ({ ...p, amount: conv(p.amount) })),
+      actionItems: cyc.actionItems.map((a) => ({
+        ...a,
+        amount: typeof a.amount === 'number' ? conv(a.amount) : a.amount,
+      })),
+      savingsRecord: cyc.savingsRecord
+        ? {
+            ...cyc.savingsRecord,
+            plannedAmount: conv(cyc.savingsRecord.plannedAmount),
+            actualAmount: conv(cyc.savingsRecord.actualAmount),
+          }
+        : undefined,
+      investmentRecord: cyc.investmentRecord
+        ? {
+            ...cyc.investmentRecord,
+            plannedAmount: conv(cyc.investmentRecord.plannedAmount),
+            actualAmount: conv(cyc.investmentRecord.actualAmount),
+          }
+        : undefined,
+    })),
   };
 }

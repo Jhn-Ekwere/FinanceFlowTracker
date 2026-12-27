@@ -11,10 +11,12 @@ import {
   apiVerifyEmail,
   type AuthUser,
 } from '@/services/api';
-import type { BudgetPlan, FinanceStoreState, UserSettings } from '@/types/finance';
+import { fetchExchangeRate, type ExchangeRateResult } from '@/services/exchangeRates';
+import type { BudgetPlan, CurrencyCode, FinanceStoreState, UserSettings } from '@/types/finance';
 import {
   buildPaymentCycleFromBudget,
   calculateBudgetSummary,
+  convertBudgetCurrency,
   generateId,
   MONTH_NAMES,
 } from '@/utils/finance';
@@ -421,6 +423,51 @@ export function useFinanceStore() {
     [notify]
   );
 
+  const changeDefaultCurrency = useCallback(
+    async (targetCurrency: CurrencyCode): Promise<ExchangeRateResult | null> => {
+      if (!state) return null;
+      const fromCurrency = state.settings.defaultCurrency;
+      if (fromCurrency === targetCurrency) return null;
+
+      // Fetch unique conversion rates needed across all budgets
+      const uniqueSources = Array.from(
+        new Set(state.budgets.map((b) => b.currency).filter((c) => c !== targetCurrency))
+      );
+
+      const rateMap = new Map<CurrencyCode, ExchangeRateResult>();
+      for (const src of uniqueSources) {
+        const res = await fetchExchangeRate(src, targetCurrency);
+        rateMap.set(src, res);
+      }
+
+      const primaryResult =
+        rateMap.get(fromCurrency) || Array.from(rateMap.values())[0] || null;
+
+      setState((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          settings: { ...prev.settings, defaultCurrency: targetCurrency },
+          budgets: prev.budgets.map((b) => {
+            const info = rateMap.get(b.currency);
+            return info ? convertBudgetCurrency(b, targetCurrency, info.rate) : { ...b, currency: targetCurrency };
+          }),
+        };
+      });
+
+      if (primaryResult) {
+        notify(
+          `Converted to ${targetCurrency} (1 ${primaryResult.base} = ${primaryResult.rate.toFixed(4)} ${targetCurrency})`
+        );
+      } else {
+        notify(`Default currency changed to ${targetCurrency}`);
+      }
+
+      return primaryResult;
+    },
+    [notify, state]
+  );
+
   const exportData = useCallback(() => {
     if (!state) return;
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -481,6 +528,7 @@ export function useFinanceStore() {
     updateBudgetMeta,
     updateActiveBudget,
     updateSettings,
+    changeDefaultCurrency,
     exportData,
     importData,
     resetToDemo,

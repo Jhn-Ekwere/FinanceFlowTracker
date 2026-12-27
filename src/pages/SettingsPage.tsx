@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import type { AuthUser } from '@/services/api';
+import type { ExchangeRateResult } from '@/services/exchangeRates';
 import type { CurrencyCode, UserSettings } from '@/types/finance';
 import { CURRENCIES } from '@/utils/finance';
 
@@ -32,6 +33,7 @@ interface SettingsPageProps {
   settings: UserSettings;
   authUser: AuthUser;
   onUpdateSettings: (updates: Partial<UserSettings>) => void;
+  onChangeCurrency: (currency: CurrencyCode) => Promise<ExchangeRateResult | null>;
   onChangePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   onExport: () => void;
   onImport: (jsonText: string) => boolean;
@@ -42,6 +44,7 @@ export function SettingsPage({
   settings,
   authUser,
   onUpdateSettings,
+  onChangeCurrency,
   onChangePassword,
   onExport,
   onImport,
@@ -49,6 +52,9 @@ export function SettingsPage({
 }: SettingsPageProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
+  const [convertingCurrency, setConvertingCurrency] = useState(false);
+  const [conversionInfo, setConversionInfo] = useState<ExchangeRateResult | null>(null);
+  const [conversionError, setConversionError] = useState<string | null>(null);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -121,10 +127,26 @@ export function SettingsPage({
             </div>
 
             <div className="space-y-1.5">
-              <Label>Default Currency</Label>
+              <Label>Default Currency (Live Conversion)</Label>
               <Select
                 value={settings.defaultCurrency}
-                onValueChange={(v) => onUpdateSettings({ defaultCurrency: v as CurrencyCode })}
+                disabled={convertingCurrency}
+                onValueChange={async (v) => {
+                  const next = v as CurrencyCode;
+                  if (next === settings.defaultCurrency) return;
+                  setConversionError(null);
+                  setConvertingCurrency(true);
+                  try {
+                    const res = await onChangeCurrency(next);
+                    if (res) setConversionInfo(res);
+                  } catch (err) {
+                    setConversionError(
+                      err instanceof Error ? err.message : 'Currency conversion failed'
+                    );
+                  } finally {
+                    setConvertingCurrency(false);
+                  }
+                }}
               >
                 <SelectTrigger>
                   <SelectValue />
@@ -137,6 +159,21 @@ export function SettingsPage({
                   ))}
                 </SelectContent>
               </Select>
+              {convertingCurrency && (
+                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Loader2 className="h-3 w-3 animate-spin text-primary" />
+                  Fetching live exchange rate &amp; converting budgets…
+                </p>
+              )}
+              {conversionInfo && !convertingCurrency && (
+                <p className="text-xs text-primary">
+                  Converted at 1 {conversionInfo.base} = {conversionInfo.rate.toFixed(4)}{' '}
+                  {conversionInfo.quote} ({conversionInfo.source} · {conversionInfo.date})
+                </p>
+              )}
+              {conversionError && (
+                <p className="text-xs font-medium text-destructive">{conversionError}</p>
+              )}
             </div>
 
             <div className="space-y-1.5">

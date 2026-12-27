@@ -37,6 +37,7 @@ export default function App() {
     updateBudgetMeta,
     updateActiveBudget,
     updateSettings,
+    changeDefaultCurrency,
     exportData,
     importData,
     resetToDemo,
@@ -164,6 +165,7 @@ export default function App() {
           settings={state.settings}
           authUser={authUser}
           onUpdateSettings={updateSettings}
+          onChangeCurrency={changeDefaultCurrency}
           onChangePassword={changePassword}
           onExport={exportData}
           onImport={importData}
