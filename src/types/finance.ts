@@ -62,6 +62,7 @@ export interface SavingsGoal {
   targetAmount: number;
   currentAmount: number;
   monthlyContribution: number;
+  deductedFromBalance?: number;
   isEmergencyFund?: boolean;
   targetDate?: string;
   note?: string;
@@ -73,6 +74,7 @@ export interface InvestmentHolding {
   assetClass: 'Mutual Funds' | 'Treasury Bills' | 'Stocks / ETFs' | 'Fixed Income' | 'Real Estate' | 'Crypto' | 'Other';
   monthlyAllocation: number;
   currentValue: number;
+  deductedFromBalance?: number;
   expectedAnnualReturn: number; // e.g., 12 for 12%
   note?: string;
 }
@@ -218,6 +220,8 @@ export interface BudgetSummary {
   cyclesSavedCount: number;
   cyclesInvestedCount: number;
   paidEssentialsThisMonth: number;
+  savingsGoalsDeductions: number;
+  investmentsHoldingsDeductions: number;
   totalActualDeductionsThisMonth: number;
   actualCashBalance: number;
 }

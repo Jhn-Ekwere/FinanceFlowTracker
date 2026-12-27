@@ -131,8 +131,22 @@ export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths =
   const investmentsAmount = calculateRuleAmount(budget.investmentsRule, grossSalary, netSalary, totalIncome);
   const freeSpendingAmount = calculateRuleAmount(budget.freeSpendingRule, grossSalary, netSalary, totalIncome);
 
+  const savingsGoalsDeductions = budget.savingsGoals.reduce(
+    (sum, g) => sum + Math.max(0, g.deductedFromBalance ?? g.monthlyContribution ?? 0),
+    0
+  );
+
+  const investmentsHoldingsDeductions = budget.investments.reduce(
+    (sum, inv) => sum + Math.max(0, inv.deductedFromBalance ?? inv.monthlyAllocation ?? 0),
+    0
+  );
+
   const totalPlannedAllocations = savingsAmount + investmentsAmount + freeSpendingAmount;
-  const totalOutflows = totalEssentials + totalPlannedAllocations;
+  const totalOutflows =
+    totalEssentials +
+    totalPlannedAllocations +
+    savingsGoalsDeductions +
+    investmentsHoldingsDeductions;
   const remainingBalance = totalIncome - totalOutflows;
 
   const monthlyWealthBuilding = savingsAmount + investmentsAmount;
@@ -192,7 +206,12 @@ export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths =
     .reduce((sum, p) => sum + p.amount, 0);
 
   const totalActualDeductionsThisMonth =
-    paidEssentialsThisMonth + savedThisMonth + investedThisMonth + freeSpendingUsed;
+    paidEssentialsThisMonth +
+    savedThisMonth +
+    investedThisMonth +
+    freeSpendingUsed +
+    savingsGoalsDeductions +
+    investmentsHoldingsDeductions;
 
   const actualCashBalance = totalIncome - totalActualDeductionsThisMonth;
 
@@ -233,6 +252,8 @@ export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths =
     cyclesSavedCount,
     cyclesInvestedCount,
     paidEssentialsThisMonth,
+    savingsGoalsDeductions,
+    investmentsHoldingsDeductions,
     totalActualDeductionsThisMonth,
     actualCashBalance,
   };
@@ -433,11 +454,15 @@ export function convertBudgetCurrency(
       targetAmount: conv(g.targetAmount),
       currentAmount: conv(g.currentAmount),
       monthlyContribution: conv(g.monthlyContribution),
+      deductedFromBalance:
+        typeof g.deductedFromBalance === 'number' ? conv(g.deductedFromBalance) : undefined,
     })),
     investments: budget.investments.map((inv) => ({
       ...inv,
       monthlyAllocation: conv(inv.monthlyAllocation),
       currentValue: conv(inv.currentValue),
+      deductedFromBalance:
+        typeof inv.deductedFromBalance === 'number' ? conv(inv.deductedFromBalance) : undefined,
     })),
     freeSpendingLogs: budget.freeSpendingLogs.map((l) => ({ ...l, amount: conv(l.amount) })),
     remainingAllocations: budget.remainingAllocations.map((r) => ({

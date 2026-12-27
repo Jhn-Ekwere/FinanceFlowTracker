@@ -86,11 +86,18 @@ export function InvestmentsPage({ budget, summary, onUpdate }: InvestmentsPagePr
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+    const monthlyNum = Math.max(0, Number(monthlyAllocation) || 0);
+    const currentNum = Math.max(0, Number(currentValue) || 0);
+    const initialDeduction = monthlyNum > 0 ? monthlyNum : currentNum;
+
     const payload = {
       name: name.trim(),
       assetClass,
-      monthlyAllocation: Math.max(0, Number(monthlyAllocation) || 0),
-      currentValue: Math.max(0, Number(currentValue) || 0),
+      monthlyAllocation: monthlyNum,
+      currentValue: currentNum,
+      deductedFromBalance: editing
+        ? editing.deductedFromBalance ?? initialDeduction
+        : initialDeduction,
       expectedAnnualReturn: Math.max(0, Number(expectedAnnualReturn) || 0),
       note: note.trim(),
     };
@@ -108,7 +115,9 @@ export function InvestmentsPage({ budget, summary, onUpdate }: InvestmentsPagePr
           ...b,
           investments: [...b.investments, { id: generateId('inv'), ...payload }],
         }),
-        'Investment added'
+        initialDeduction > 0
+          ? `Investment added & ${fmt(initialDeduction)} deducted from balance`
+          : 'Investment added'
       );
     }
     setModalOpen(false);
@@ -119,10 +128,17 @@ export function InvestmentsPage({ budget, summary, onUpdate }: InvestmentsPagePr
       (b) => ({
         ...b,
         investments: b.investments.map((i) =>
-          i.id === id ? { ...i, currentValue: i.currentValue + i.monthlyAllocation } : i
+          i.id === id
+            ? {
+                ...i,
+                currentValue: i.currentValue + i.monthlyAllocation,
+                deductedFromBalance:
+                  (i.deductedFromBalance ?? i.monthlyAllocation) + i.monthlyAllocation,
+              }
+            : i
         ),
       }),
-      'Monthly investment contribution logged'
+      'Investment deposit logged & deducted from balance'
     );
   };
 

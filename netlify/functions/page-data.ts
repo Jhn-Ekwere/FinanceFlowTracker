@@ -91,7 +91,7 @@ function buildSectionSlice(
         budget: {
           ...baseMeta,
           savingsGoals: budget.savingsGoals || [],
-          investments: [],
+          investments: budget.investments || [],
           freeSpendingLogs: budget.freeSpendingLogs || [],
           remainingAllocations: budget.remainingAllocations || [],
           paymentCycles: minimalCycles,

@@ -349,6 +349,26 @@ export function DashboardPage({
                   {fmtFull(summary.freeSpendingAmount)}
                 </span>
               </div>
+              {summary.savingsGoalsDeductions > 0 && (
+                <div className="flex items-center justify-between py-2.5">
+                  <span className="text-muted-foreground">
+                    Savings Goals ({budget.savingsGoals.length})
+                  </span>
+                  <span className="font-semibold text-teal-700 tabular-nums">
+                    {fmtFull(summary.savingsGoalsDeductions)}
+                  </span>
+                </div>
+              )}
+              {summary.investmentsHoldingsDeductions > 0 && (
+                <div className="flex items-center justify-between py-2.5">
+                  <span className="text-muted-foreground">
+                    Investment Holdings ({budget.investments.length})
+                  </span>
+                  <span className="font-semibold text-indigo-700 tabular-nums">
+                    {fmtFull(summary.investmentsHoldingsDeductions)}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between pt-3">
                 <span className="font-semibold text-foreground">Remaining Balance</span>
                 <span

@@ -68,11 +68,19 @@ export function SavingsPage({ budget, summary, onUpdate }: SavingsPageProps) {
   const submitGoal = (e: React.FormEvent) => {
     e.preventDefault();
     if (!gName.trim()) return;
+    const targetAmount = Math.max(0, Number(gTarget) || 0);
+    const currentAmount = Math.max(0, Number(gCurrent) || 0);
+    const monthlyContribution = Math.max(0, Number(gMonthly) || 0);
+    const initialDeduction = monthlyContribution > 0 ? monthlyContribution : currentAmount;
+
     const payload = {
       name: gName.trim(),
-      targetAmount: Math.max(0, Number(gTarget) || 0),
-      currentAmount: Math.max(0, Number(gCurrent) || 0),
-      monthlyContribution: Math.max(0, Number(gMonthly) || 0),
+      targetAmount,
+      currentAmount,
+      monthlyContribution,
+      deductedFromBalance: editingGoal
+        ? editingGoal.deductedFromBalance ?? initialDeduction
+        : initialDeduction,
       isEmergencyFund: gIsEmergency,
     };
 
@@ -92,7 +100,9 @@ export function SavingsPage({ budget, summary, onUpdate }: SavingsPageProps) {
           ...b,
           savingsGoals: [...b.savingsGoals, { id: generateId('goal'), ...payload }],
         }),
-        'Savings goal added'
+        initialDeduction > 0
+          ? `Savings goal created & ${fmt(initialDeduction)} deducted from balance`
+          : 'Savings goal added'
       );
     }
     setGoalModal(false);
@@ -104,11 +114,16 @@ export function SavingsPage({ budget, summary, onUpdate }: SavingsPageProps) {
         ...b,
         savingsGoals: b.savingsGoals.map((g) =>
           g.id === goalId
-            ? { ...g, currentAmount: g.currentAmount + g.monthlyContribution }
+            ? {
+                ...g,
+                currentAmount: g.currentAmount + g.monthlyContribution,
+                deductedFromBalance:
+                  (g.deductedFromBalance ?? g.monthlyContribution) + g.monthlyContribution,
+              }
             : g
         ),
       }),
-      'Monthly contribution added to goal balance'
+      'Contribution added & deducted from balance'
     );
   };
 
