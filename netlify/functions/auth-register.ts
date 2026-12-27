@@ -5,7 +5,6 @@ import {
   hashPassword,
   jsonResponse,
 } from './lib/auth';
-import { encryptJson } from './lib/crypto';
 import {
   checkAndIncrementRateLimit,
   getUsersCollection,
@@ -101,7 +100,7 @@ export const handler: Handler = async (event) => {
       const workspaces = await getWorkspacesCollection();
       await workspaces.updateOne(
         { userId },
-        { $set: { userId, state: encryptJson(body.initialState), updatedAt: now } },
+        { $set: { userId, state: body.initialState, updatedAt: now } },
         { upsert: true }
       );
     }

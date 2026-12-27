@@ -170,7 +170,7 @@ export function useFinanceStore() {
       const res = await apiSaveWorkspace(state);
       setLastSyncedAt(res.updatedAt);
       setSyncStatus('synced');
-      notify('Encrypted & synced to MongoDB Cloud');
+      notify('Synced to MongoDB Cloud');
     } catch (err) {
       setSyncStatus('error');
       notify(err instanceof Error ? err.message : 'Cloud sync failed');

@@ -1,6 +1,6 @@
 import type { Handler } from '@netlify/functions';
 import { getAuthFromEvent, handleCors, jsonResponse } from './lib/auth';
-import { decryptJson, encryptJson } from './lib/crypto';
+import { decryptJson } from './lib/crypto';
 import { getWorkspacesCollection } from './lib/db';
 
 const MAX_PAYLOAD_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -40,14 +40,13 @@ export const handler: Handler = async (event) => {
       }
 
       const now = new Date().toISOString();
-      const encrypted = encryptJson(body.state);
 
       await workspaces.updateOne(
         { userId: auth.userId },
         {
           $set: {
             userId: auth.userId,
-            state: encrypted,
+            state: body.state,
             updatedAt: now,
           },
         },

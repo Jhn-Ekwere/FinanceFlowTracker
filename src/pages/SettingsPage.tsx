@@ -286,8 +286,8 @@ export function SettingsPage({
           <CardHeader>
             <CardTitle>Cloud &amp; JSON Backup</CardTitle>
             <CardDescription>
-              Your workspace is encrypted with AES-256-GCM in MongoDB Atlas. You can also export or
-              import a local JSON snapshot anytime.
+              Your workspace is synced directly to MongoDB Atlas. You can also export or import a
+              local JSON snapshot anytime.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">

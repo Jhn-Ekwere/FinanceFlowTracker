@@ -216,9 +216,9 @@ export function AuthScreen({ onLogin, onRegister, onVerifyEmail }: AuthScreenPro
             </CardTitle>
             <CardDescription>
               {view === 'login' &&
-                'Sign in to access your encrypted budgets, checklists, and reports.'}
+                'Sign in to access your private budgets, checklists, and reports.'}
               {view === 'register' &&
-                'Your budgets are encrypted and isolated to your account only.'}
+                'Your budgets are private and isolated to your account only.'}
               {view === 'verify-email' &&
                 `Enter the 6-digit OTP sent to ${email || 'your email'}.`}
               {view === 'forgot-request' &&
@@ -562,7 +562,7 @@ export function AuthScreen({ onLogin, onRegister, onVerifyEmail }: AuthScreenPro
         <div className="grid grid-cols-3 gap-2 text-center text-[11px] text-muted-foreground">
           <div className="flex flex-col items-center gap-1 rounded-xl border border-border/70 bg-card/70 p-2.5">
             <Lock className="h-3.5 w-3.5 text-primary" />
-            <span>AES-256 Encrypted</span>
+            <span>Hashed Passwords</span>
           </div>
           <div className="flex flex-col items-center gap-1 rounded-xl border border-border/70 bg-card/70 p-2.5">
             <ShieldCheck className="h-3.5 w-3.5 text-primary" />

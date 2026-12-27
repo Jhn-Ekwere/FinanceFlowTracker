@@ -245,7 +245,7 @@ export function AppShell({
                 {syncStatus === 'synced' && (
                   <>
                     <Cloud className="h-3.5 w-3.5 text-primary" />
-                    Encrypted &amp; Synced
+                    Cloud Synced
                   </>
                 )}
                 {syncStatus === 'error' && (
