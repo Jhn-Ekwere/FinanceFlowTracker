@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createBlankBudget, createInitialStoreState } from '@/data/seed';
 import {
+  apiChangePassword,
   apiGetMe,
   apiGetWorkspace,
   apiLogin,
   apiLogout,
   apiRegister,
   apiSaveWorkspace,
+  apiVerifyEmail,
   type AuthUser,
 } from '@/services/api';
 import type { BudgetPlan, FinanceStoreState, UserSettings } from '@/types/finance';
@@ -204,12 +206,37 @@ export function useFinanceStore() {
       fresh.settings.userName = name;
 
       const res = await apiRegister({ name, email, password, initialState: fresh });
+      return res;
+    },
+    []
+  );
+
+  const verifyEmailOtp = useCallback(
+    async (email: string, code: string) => {
+      clearAllUserCaches();
+      const res = await apiVerifyEmail({ email, code });
       skipNextCloudPush.current = true;
       setAuthUser(res.user);
-      setState(fresh);
-      setLastSyncedAt(new Date().toISOString());
+
+      if (res.state && Array.isArray(res.state.budgets) && res.state.budgets.length > 0) {
+        setState(res.state);
+      } else {
+        const fresh = createInitialStoreState();
+        fresh.settings.userName = res.user.name;
+        setState(fresh);
+        await apiSaveWorkspace(fresh).catch(() => {});
+      }
+      setLastSyncedAt(res.updatedAt || new Date().toISOString());
       setSyncStatus('synced');
-      notify(`Account created! Welcome, ${res.user.name}.`);
+      notify(`Email verified! Welcome, ${res.user.name}.`);
+    },
+    [notify]
+  );
+
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      const res = await apiChangePassword({ currentPassword, newPassword });
+      notify(res.message || 'Password updated successfully');
     },
     [notify]
   );
@@ -443,6 +470,8 @@ export function useFinanceStore() {
     lastSyncedAt,
     signIn,
     signUp,
+    verifyEmailOtp,
+    changePassword,
     signOut,
     syncNow,
     selectBudget,

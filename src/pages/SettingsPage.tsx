@@ -1,5 +1,15 @@
 import React, { useRef, useState } from 'react';
-import { Download, RotateCcw, Upload } from 'lucide-react';
+import {
+  CheckCircle2,
+  Download,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  RotateCcw,
+  Upload,
+} from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -14,12 +24,15 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
+import type { AuthUser } from '@/services/api';
 import type { CurrencyCode, UserSettings } from '@/types/finance';
 import { CURRENCIES } from '@/utils/finance';
 
 interface SettingsPageProps {
   settings: UserSettings;
+  authUser: AuthUser;
   onUpdateSettings: (updates: Partial<UserSettings>) => void;
+  onChangePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   onExport: () => void;
   onImport: (jsonText: string) => boolean;
   onResetDemo: () => void;
@@ -27,13 +40,25 @@ interface SettingsPageProps {
 
 export function SettingsPage({
   settings,
+  authUser,
   onUpdateSettings,
+  onChangePassword,
   onExport,
   onImport,
   onResetDemo,
 }: SettingsPageProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [pwLoading, setPwLoading] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwSuccess, setPwSuccess] = useState<string | null>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -48,11 +73,35 @@ export function SettingsPage({
     e.target.value = '';
   };
 
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwError(null);
+    setPwSuccess(null);
+
+    if (newPassword !== confirmPassword) {
+      setPwError('New passwords do not match.');
+      return;
+    }
+
+    setPwLoading(true);
+    try {
+      await onChangePassword(currentPassword, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPwSuccess('Your password has been updated and a confirmation email was sent.');
+    } catch (err) {
+      setPwError(err instanceof Error ? err.message : 'Failed to change password');
+    } finally {
+      setPwLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Settings & Data Backup"
-        subtitle="Personalize your workspace, default currency, emergency fund rule, and browser storage backups."
+        title="Settings & Security"
+        subtitle="Personalize your workspace, change your password, and manage encrypted backups."
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -121,38 +170,152 @@ export function SettingsPage({
           </CardContent>
         </Card>
 
+        {/* Account Security & Change Password */}
         <Card>
           <CardHeader>
-            <CardTitle>Local Storage Backup &amp; Restore</CardTitle>
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <CardTitle>Account Security &amp; Password</CardTitle>
+                <CardDescription className="mt-1">{authUser.email}</CardDescription>
+              </div>
+              <Badge variant="emerald">
+                <CheckCircle2 className="h-3 w-3" />
+                Verified
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handlePasswordSubmit} className="space-y-3.5">
+              {pwError && (
+                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                  {pwError}
+                </div>
+              )}
+              {pwSuccess && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                  {pwSuccess}
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <Label htmlFor="cp-current">Current Password</Label>
+                <div className="relative">
+                  <Input
+                    id="cp-current"
+                    type={showCurrent ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    className="pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrent((p) => !p)}
+                    aria-label={showCurrent ? 'Hide password' : 'Show password'}
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                  >
+                    {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="cp-new">New Password</Label>
+                <div className="relative">
+                  <Input
+                    id="cp-new"
+                    type={showNew ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    placeholder="Min 8 chars, include a letter & number"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNew((p) => !p)}
+                    aria-label={showNew ? 'Hide password' : 'Show password'}
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                  >
+                    {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="cp-confirm">Confirm New Password</Label>
+                <div className="relative">
+                  <Input
+                    id="cp-confirm"
+                    type={showConfirm ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirm((p) => !p)}
+                    aria-label={showConfirm ? 'Hide password' : 'Show password'}
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                  >
+                    {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <Button type="submit" disabled={pwLoading} className="w-full">
+                {pwLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <KeyRound className="h-4 w-4" />
+                )}
+                {pwLoading ? 'Updating password...' : 'Change Password'}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        {/* Data Backup & Restore */}
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Cloud &amp; JSON Backup</CardTitle>
             <CardDescription>
-              Your data is stored privately in your browser (localStorage) with zero backend cost.
-              Export a JSON backup to move between devices or keep a safe copy.
+              Your workspace is encrypted with AES-256-GCM in MongoDB Atlas. You can also export or
+              import a local JSON snapshot anytime.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            <Button onClick={onExport} className="w-full">
-              <Download className="h-4 w-4" />
-              Export All Budgets (JSON Backup)
-            </Button>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Button onClick={onExport} className="w-full">
+                <Download className="h-4 w-4" />
+                Export All Budgets (JSON Backup)
+              </Button>
 
-            <input
-              ref={fileRef}
-              type="file"
-              accept="application/json"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-            <Button variant="outline" onClick={() => fileRef.current?.click()} className="w-full">
-              <Upload className="h-4 w-4" />
-              Import Backup JSON
-            </Button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="application/json"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+              <Button variant="outline" onClick={() => fileRef.current?.click()} className="w-full">
+                <Upload className="h-4 w-4" />
+                Import Backup JSON
+              </Button>
+            </div>
 
             <Separator className="my-2" />
 
             <Button
               variant="destructive"
               onClick={() => setResetDialogOpen(true)}
-              className="w-full"
+              className="w-full sm:w-auto"
             >
               <RotateCcw className="h-4 w-4" />
               Reset Workspace (Start Fresh)

@@ -12,9 +12,33 @@ export interface AuthResponse {
   updatedAt?: string | null;
 }
 
+export interface RegisterResponse {
+  requiresVerification: boolean;
+  email: string;
+  message: string;
+}
+
 export interface WorkspaceResponse {
   state: FinanceStoreState | null;
   updatedAt: string | null;
+}
+
+export class ApiError extends Error {
+  status: number;
+  requiresVerification?: boolean;
+  email?: string;
+
+  constructor(
+    message: string,
+    status: number,
+    extra?: { requiresVerification?: boolean; email?: string }
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.requiresVerification = extra?.requiresVerification;
+    this.email = extra?.email;
+  }
 }
 
 const API_BASE = '/.netlify/functions';
@@ -35,17 +59,23 @@ async function requestJson<T>(path: string, options: RequestInit = {}): Promise<
     data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
   } catch {
     if (!res.ok) {
-      throw new Error(
+      throw new ApiError(
         res.status === 404
           ? 'Cloud API not reachable locally. Run "npx netlify dev" or deploy to Netlify.'
-          : `Request failed (${res.status})`
+          : `Request failed (${res.status})`,
+        res.status
       );
     }
   }
 
   if (!res.ok) {
-    throw new Error(
-      typeof data.error === 'string' ? data.error : `Request failed (${res.status})`
+    throw new ApiError(
+      typeof data.error === 'string' ? data.error : `Request failed (${res.status})`,
+      res.status,
+      {
+        requiresVerification: Boolean(data.requiresVerification),
+        email: typeof data.email === 'string' ? data.email : undefined,
+      }
     );
   }
 
@@ -57,8 +87,22 @@ export function apiRegister(params: {
   email: string;
   password: string;
   initialState?: FinanceStoreState;
-}): Promise<AuthResponse> {
-  return requestJson<AuthResponse>('/auth-register', {
+}): Promise<RegisterResponse> {
+  return requestJson<RegisterResponse>('/auth-register', {
+    method: 'POST',
+    body: JSON.stringify(params),
+  });
+}
+
+export function apiVerifyEmail(params: { email: string; code: string }): Promise<AuthResponse> {
+  return requestJson<AuthResponse>('/auth-verify-email', {
+    method: 'POST',
+    body: JSON.stringify(params),
+  });
+}
+
+export function apiResendOtp(params: { email: string }): Promise<{ ok: boolean; message: string }> {
+  return requestJson<{ ok: boolean; message: string }>('/auth-resend-otp', {
     method: 'POST',
     body: JSON.stringify(params),
   });
@@ -66,6 +110,36 @@ export function apiRegister(params: {
 
 export function apiLogin(params: { email: string; password: string }): Promise<AuthResponse> {
   return requestJson<AuthResponse>('/auth-login', {
+    method: 'POST',
+    body: JSON.stringify(params),
+  });
+}
+
+export function apiForgotPassword(params: {
+  email: string;
+}): Promise<{ ok: boolean; message: string }> {
+  return requestJson<{ ok: boolean; message: string }>('/auth-forgot-password', {
+    method: 'POST',
+    body: JSON.stringify(params),
+  });
+}
+
+export function apiResetPassword(params: {
+  email: string;
+  code: string;
+  newPassword: string;
+}): Promise<{ ok: boolean; message: string }> {
+  return requestJson<{ ok: boolean; message: string }>('/auth-reset-password', {
+    method: 'POST',
+    body: JSON.stringify(params),
+  });
+}
+
+export function apiChangePassword(params: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<{ ok: boolean; message: string }> {
+  return requestJson<{ ok: boolean; message: string }>('/auth-change-password', {
     method: 'POST',
     body: JSON.stringify(params),
   });

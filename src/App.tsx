@@ -26,6 +26,8 @@ export default function App() {
     syncStatus,
     signIn,
     signUp,
+    verifyEmailOtp,
+    changePassword,
     signOut,
     syncNow,
     selectBudget,
@@ -75,7 +77,13 @@ export default function App() {
 
   // 2. Strict authentication gate: unauthenticated users ONLY see the Sign In / Sign Up screen
   if (!authUser || !state || !activeBudget || !summary) {
-    return <AuthScreen onLogin={signIn} onRegister={signUp} />;
+    return (
+      <AuthScreen
+        onLogin={signIn}
+        onRegister={signUp}
+        onVerifyEmail={verifyEmailOtp}
+      />
+    );
   }
 
   const handleQuickCreateBudget = () => {
@@ -153,7 +161,9 @@ export default function App() {
       {section === 'settings' && (
         <SettingsPage
           settings={state.settings}
+          authUser={authUser}
           onUpdateSettings={updateSettings}
+          onChangePassword={changePassword}
           onExport={exportData}
           onImport={importData}
           onResetDemo={resetToDemo}

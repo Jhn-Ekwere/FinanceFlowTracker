@@ -34,4 +34,7 @@ Built with **Vite + React + TypeScript + Tailwind CSS + shadcn/ui**, with **Mong
      - `MONGODB_URI`
      - `MONGODB_DB` (e.g. `financeflowtracker`)
      - `JWT_SECRET` (a random 32+ character string)
+     - `DATA_ENCRYPTION_KEY` (a separate random 32+ character string for AES-256-GCM)
+     - `ALLOWED_ORIGIN` (your Netlify site URL)
+     - `SMTP_HOST`, `SMTP_PORT` (`587` or `465`), `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (for Email OTP verification & Password Recovery — e.g. Gmail App Password, Brevo, or Resend SMTP)
    - Trigger a deploy — Netlify automatically builds `dist/` and deploys `netlify/functions/`.

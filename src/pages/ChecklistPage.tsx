@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { DatePicker, DateRangePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Modal, SectionHeader, StatCard } from '@/components/ui/Primitives';
@@ -609,44 +610,34 @@ export function ChecklistPage({ budget, summary, onUpdate }: ChecklistPageProps)
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label>Period Covered (Start)</Label>
-              <Input
-                type="date"
-                required
-                value={rPeriodStart}
-                onChange={(e) => setRPeriodStart(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Period Covered (End)</Label>
-              <Input
-                type="date"
-                required
-                value={rPeriodEnd}
-                onChange={(e) => setRPeriodEnd(e.target.value)}
-              />
-            </div>
+          <div className="space-y-1.5">
+            <Label>Period Covered (Start – End)</Label>
+            <DateRangePicker
+              startDate={rPeriodStart}
+              endDate={rPeriodEnd}
+              onChange={(start, end) => {
+                setRPeriodStart(start);
+                setRPeriodEnd(end);
+              }}
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label>Due Date</Label>
-              <Input
-                type="date"
-                required
+              <DatePicker
                 value={rDueDate}
-                onChange={(e) => setRDueDate(e.target.value)}
+                onChange={setRDueDate}
+                placeholder="Select due date"
               />
             </div>
             <div className="space-y-1.5">
               <Label>Paid Date {rStatus === 'pending' && '(Optional)'}</Label>
-              <Input
-                type="date"
-                disabled={rStatus === 'pending'}
+              <DatePicker
                 value={rPaidDate}
-                onChange={(e) => setRPaidDate(e.target.value)}
+                onChange={setRPaidDate}
+                disabled={rStatus === 'pending'}
+                placeholder="Select paid date"
               />
             </div>
           </div>

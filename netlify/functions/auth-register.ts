@@ -1,11 +1,9 @@
 import type { Handler } from '@netlify/functions';
 import {
-  buildSessionCookie,
   getClientIp,
   handleCors,
   hashPassword,
   jsonResponse,
-  signAuthToken,
 } from './lib/auth';
 import { encryptJson } from './lib/crypto';
 import {
@@ -13,6 +11,8 @@ import {
   getUsersCollection,
   getWorkspacesCollection,
 } from './lib/db';
+import { sendVerificationOtpEmail } from './lib/mailer';
+import { createOtp } from './lib/otp';
 
 const MAX_PAYLOAD_BYTES = 2 * 1024 * 1024; // 2 MB
 
@@ -67,6 +67,19 @@ export const handler: Handler = async (event) => {
     const users = await getUsersCollection();
     const existing = await users.findOne({ email });
     if (existing) {
+      if (existing.emailVerified === false) {
+        const otp = await createOtp(email, 'verify_email');
+        await sendVerificationOtpEmail(email, existing.name, otp);
+        return jsonResponse(
+          200,
+          {
+            requiresVerification: true,
+            email,
+            message: 'Account already exists but is unverified. A fresh 6-digit OTP was sent to your email.',
+          },
+          event
+        );
+      }
       return jsonResponse(409, { error: 'An account with this email already exists.' }, event);
     }
 
@@ -77,6 +90,7 @@ export const handler: Handler = async (event) => {
       name,
       email,
       passwordHash,
+      emailVerified: false,
       createdAt: now,
       updatedAt: now,
     });
@@ -92,20 +106,21 @@ export const handler: Handler = async (event) => {
       );
     }
 
-    const user = { id: userId, name, email };
-    const token = signAuthToken({ userId, email, name });
+    const otp = await createOtp(email, 'verify_email');
+    await sendVerificationOtpEmail(email, name, otp);
 
     return jsonResponse(
       201,
       {
-        user,
-        state: body.initialState || null,
+        requiresVerification: true,
+        email,
+        message: 'We sent a 6-digit verification code to your email address.',
       },
-      event,
-      { 'Set-Cookie': buildSessionCookie(token, event) }
+      event
     );
   } catch (err) {
     console.error('auth-register error:', err);
-    return jsonResponse(500, { error: 'Registration failed. Please try again.' }, event);
+    const msg = err instanceof Error ? err.message : 'Registration failed. Please try again.';
+    return jsonResponse(500, { error: msg }, event);
   }
 };

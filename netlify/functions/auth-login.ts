@@ -14,6 +14,8 @@ import {
   getUsersCollection,
   getWorkspacesCollection,
 } from './lib/db';
+import { sendVerificationOtpEmail } from './lib/mailer';
+import { createOtp } from './lib/otp';
 
 export const handler: Handler = async (event) => {
   const cors = handleCors(event);
@@ -59,6 +61,21 @@ export const handler: Handler = async (event) => {
     }
 
     await clearRateLimit(rateKey);
+
+    // Require email OTP verification for newly registered unverified accounts
+    if (userDoc.emailVerified === false) {
+      const otp = await createOtp(email, 'verify_email');
+      await sendVerificationOtpEmail(email, userDoc.name, otp);
+      return jsonResponse(
+        403,
+        {
+          requiresVerification: true,
+          email: userDoc.email,
+          error: 'Please verify your email address. We just sent a new 6-digit OTP to your inbox.',
+        },
+        event
+      );
+    }
 
     const userId = userDoc._id.toString();
     const workspaces = await getWorkspacesCollection();
