@@ -2,17 +2,13 @@ import React, { useState } from 'react';
 import {
   BarChart3,
   CalendarCheck2,
-  Cloud,
-  CloudOff,
   FolderKanban,
   LayoutDashboard,
-  Loader2,
   LogOut,
   Menu,
   PiggyBank,
   Plus,
   Receipt,
-  RefreshCw,
   Settings,
   Sparkles,
   TrendingUp,
@@ -30,22 +26,19 @@ import {
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
-import type { AuthUser } from '@/services/api';
-import type { SyncStatus } from '@/store/useFinanceStore';
-import type { BudgetPlan, NavSection } from '@/types/finance';
+import type { AuthUser, BudgetMetaItem } from '@/services/api';
+import type { NavSection } from '@/types/finance';
 
 interface AppShellProps {
   activeSection: NavSection;
   onNavigate: (section: NavSection) => void;
-  budgets: BudgetPlan[];
-  activeBudget: BudgetPlan;
+  budgets: BudgetMetaItem[];
+  activeBudgetId: string;
   onSelectBudget: (id: string) => void;
   onQuickCreateBudget: () => void;
   overdueCount: number;
   authUser: AuthUser;
-  syncStatus: SyncStatus;
   onSignOut: () => void;
-  onSyncNow: () => void;
   toast: string | null;
   children: React.ReactNode;
 }
@@ -72,14 +65,12 @@ export function AppShell({
   activeSection,
   onNavigate,
   budgets,
-  activeBudget,
+  activeBudgetId,
   onSelectBudget,
   onQuickCreateBudget,
   overdueCount,
   authUser,
-  syncStatus,
   onSignOut,
-  onSyncNow,
   toast,
   children,
 }: AppShellProps) {
@@ -156,10 +147,7 @@ export function AppShell({
             <p className="truncate text-[11px] text-muted-foreground">{authUser.email}</p>
           </div>
           <div className="flex items-center gap-1.5">
-            <Button variant="outline" size="sm" onClick={onSyncNow} className="flex-1 h-7 text-xs">
-              <RefreshCw className="h-3 w-3" />
-              Sync
-            </Button>
+        
             <Button
               variant="ghost"
               size="sm"
@@ -216,7 +204,7 @@ export function AppShell({
                 <Menu className="h-4 w-4" />
               </Button>
 
-              <Select value={activeBudget.id} onValueChange={onSelectBudget}>
+              <Select value={activeBudgetId} onValueChange={onSelectBudget}>
                 <SelectTrigger className="w-[200px] sm:w-[300px] font-semibold">
                   <SelectValue placeholder="Select budget" />
                 </SelectTrigger>
@@ -231,30 +219,7 @@ export function AppShell({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                onClick={onSyncNow}
-                title="Click to sync now"
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs font-medium text-muted-foreground hover:bg-muted cursor-pointer"
-              >
-                {syncStatus === 'syncing' && (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-                    Syncing…
-                  </>
-                )}
-                {syncStatus === 'synced' && (
-                  <>
-                    <Cloud className="h-3.5 w-3.5 text-primary" />
-                    Cloud Synced
-                  </>
-                )}
-                {syncStatus === 'error' && (
-                  <>
-                    <CloudOff className="h-3.5 w-3.5 text-destructive" />
-                    Sync Retry
-                  </>
-                )}
-              </button>
+           
 
               <Button onClick={onQuickCreateBudget}>
                 <Plus className="h-4 w-4" />

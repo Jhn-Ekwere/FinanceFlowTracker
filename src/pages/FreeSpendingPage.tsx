@@ -84,7 +84,7 @@ export function FreeSpendingPage({ budget, summary, onUpdate }: FreeSpendingPage
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard
           label="Monthly Allowance"
           value={fmt(summary.freeSpendingAmount)}

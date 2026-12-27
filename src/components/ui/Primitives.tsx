@@ -68,20 +68,24 @@ export function StatCard({
 
   return (
     <Card>
-      <CardContent className="p-5">
-        <div className="flex items-start justify-between gap-3">
+      <CardContent className="p-3.5 sm:p-5">
+        <div className="flex items-start justify-between gap-2 sm:gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-xs">
               {label}
             </p>
-            <p className="mt-2 truncate text-2xl font-bold tracking-tight text-foreground tabular-nums">
+            <p className="mt-1 truncate text-lg font-bold tracking-tight text-foreground tabular-nums sm:mt-2 sm:text-2xl">
               {value}
             </p>
-            {subtext && <p className="mt-1 text-xs text-muted-foreground">{subtext}</p>}
+            {subtext && (
+              <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-muted-foreground sm:mt-1 sm:text-xs">
+                {subtext}
+              </p>
+            )}
           </div>
           {icon && (
             <div
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ${toneStyles[tone]}`}
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 sm:h-10 sm:w-10 sm:rounded-xl [&_svg]:h-4 [&_svg]:w-4 sm:[&_svg]:h-5 sm:[&_svg]:w-5 ${toneStyles[tone]}`}
             >
               {icon}
             </div>

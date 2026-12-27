@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { Loader2, Wallet } from 'lucide-react';
 import { AuthScreen } from '@/components/auth/AuthScreen';
 import { AppShell } from '@/components/layout/AppShell';
+import { Card, CardContent } from '@/components/ui/card';
+import { useFinanceApp } from '@/hooks/useFinanceQueries';
 import { BudgetsPage } from '@/pages/BudgetsPage';
 import { ChecklistPage } from '@/pages/ChecklistPage';
 import { DashboardPage } from '@/pages/DashboardPage';
@@ -12,24 +14,54 @@ import { InvestmentsPage } from '@/pages/InvestmentsPage';
 import { ReportsPage } from '@/pages/ReportsPage';
 import { SavingsPage } from '@/pages/SavingsPage';
 import { SettingsPage } from '@/pages/SettingsPage';
-import { useFinanceStore } from '@/store/useFinanceStore';
 import type { NavSection } from '@/types/finance';
-import { calculateBudgetSummary, getEffectivePaymentStatus } from '@/utils/finance';
+import { calculateBudgetSummary } from '@/utils/finance';
+
+function PageLoadingSkeleton() {
+  return (
+    <div className="space-y-6 animate-pulse">
+      <div className="space-y-2">
+        <div className="h-7 w-56 rounded-lg bg-muted" />
+        <div className="h-4 w-80 rounded-md bg-muted/70" />
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        {[1, 2, 3, 4].map((n) => (
+          <Card key={n}>
+            <CardContent className="p-5 space-y-3">
+              <div className="h-3 w-24 rounded bg-muted" />
+              <div className="h-7 w-32 rounded bg-muted" />
+              <div className="h-3 w-28 rounded bg-muted/70" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+      <Card>
+        <CardContent className="p-6 space-y-4">
+          <div className="h-5 w-44 rounded bg-muted" />
+          <div className="h-40 w-full rounded-xl bg-muted/60" />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
 
 export default function App() {
+  const [section, setSection] = useState<NavSection>('dashboard');
+  const [openCreateBudgetModal, setOpenCreateBudgetModal] = useState(false);
+
   const {
     authChecking,
-    state,
-    activeBudget,
-    toast,
     authUser,
-    syncStatus,
+    metaLoading,
+    meta,
+    pageLoading,
+    pageData,
+    toast,
     signIn,
     signUp,
     verifyEmailOtp,
     changePassword,
     signOut,
-    syncNow,
     selectBudget,
     createBudget,
     duplicateBudget,
@@ -41,25 +73,15 @@ export default function App() {
     exportData,
     importData,
     resetToDemo,
-  } = useFinanceStore();
+  } = useFinanceApp(section);
 
-  const [section, setSection] = useState<NavSection>('dashboard');
-  const [openCreateBudgetModal, setOpenCreateBudgetModal] = useState(false);
+  const activeBudget = pageData?.budget ?? null;
+  const settings = pageData?.settings ?? meta?.settings ?? null;
 
   const summary = useMemo(() => {
-    if (!activeBudget || !state) return null;
-    return calculateBudgetSummary(activeBudget, state.settings.emergencyFundMonths);
-  }, [activeBudget, state]);
-
-  const overdueCount = useMemo(() => {
-    if (!activeBudget) return 0;
-    const activeCycle =
-      activeBudget.paymentCycles.find((c) => c.id === activeBudget.activeCycleId) ||
-      activeBudget.paymentCycles[0];
-    if (!activeCycle) return 0;
-    return activeCycle.expensePayments.filter((p) => getEffectivePaymentStatus(p) === 'overdue')
-      .length;
-  }, [activeBudget]);
+    if (!activeBudget || !settings) return null;
+    return calculateBudgetSummary(activeBudget, settings.emergencyFundMonths);
+  }, [activeBudget, settings]);
 
   // 1. While verifying HttpOnly session cookie, never flash any financial UI
   if (authChecking) {
@@ -76,14 +98,29 @@ export default function App() {
     );
   }
 
-  // 2. Strict authentication gate: unauthenticated users ONLY see the Sign In / Sign Up screen
-  if (!authUser || !state || !activeBudget || !summary) {
+  // 2. Strict authentication gate: unauthenticated users ONLY see Sign In / Sign Up
+  if (!authUser) {
     return (
       <AuthScreen
         onLogin={signIn}
         onRegister={signUp}
         onVerifyEmail={verifyEmailOtp}
       />
+    );
+  }
+
+  // 3. Loading lightweight workspace shell metadata
+  if (metaLoading || !meta || !settings) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
+          <Wallet className="h-6 w-6" />
+        </div>
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin text-primary" />
+          Loading your workspace…
+        </div>
+      </div>
     );
   }
 
@@ -96,81 +133,91 @@ export default function App() {
     <AppShell
       activeSection={section}
       onNavigate={setSection}
-      budgets={state.budgets}
-      activeBudget={activeBudget}
+      budgets={meta.budgets}
+      activeBudgetId={meta.activeBudgetId}
       onSelectBudget={selectBudget}
       onQuickCreateBudget={handleQuickCreateBudget}
-      overdueCount={overdueCount}
+      overdueCount={meta.overdueCount}
       authUser={authUser}
-      syncStatus={syncStatus}
       onSignOut={signOut}
-      onSyncNow={syncNow}
       toast={toast}
     >
-      {section === 'dashboard' && (
-        <DashboardPage
-          budget={activeBudget}
-          summary={summary}
-          compactNumbers={state.settings.compactNumbers}
-          emergencyFundMonths={state.settings.emergencyFundMonths}
-          onUpdate={updateActiveBudget}
-          onNavigate={setSection}
-        />
-      )}
+      {pageLoading ? (
+        <PageLoadingSkeleton />
+      ) : (
+        <>
+          {section === 'dashboard' && activeBudget && summary && (
+            <DashboardPage
+              budget={activeBudget}
+              summary={summary}
+              compactNumbers={settings.compactNumbers}
+              emergencyFundMonths={settings.emergencyFundMonths}
+              onUpdate={updateActiveBudget}
+              onNavigate={setSection}
+            />
+          )}
 
-      {section === 'budgets' && (
-        <BudgetsPage
-          budgets={state.budgets}
-          activeBudgetId={activeBudget.id}
-          defaultCurrency={state.settings.defaultCurrency}
-          emergencyFundMonths={state.settings.emergencyFundMonths}
-          onSelect={selectBudget}
-          onCreate={createBudget}
-          onUpdateMeta={updateBudgetMeta}
-          onDuplicate={duplicateBudget}
-          onDelete={deleteBudget}
-          openCreateInitially={openCreateBudgetModal}
-          onCloseCreateInitially={() => setOpenCreateBudgetModal(false)}
-        />
-      )}
+          {section === 'budgets' && pageData?.budgets && (
+            <BudgetsPage
+              budgets={pageData.budgets}
+              activeBudgetId={meta.activeBudgetId}
+              defaultCurrency={settings.defaultCurrency}
+              emergencyFundMonths={settings.emergencyFundMonths}
+              onSelect={selectBudget}
+              onCreate={createBudget}
+              onUpdateMeta={updateBudgetMeta}
+              onDuplicate={duplicateBudget}
+              onDelete={deleteBudget}
+              openCreateInitially={openCreateBudgetModal}
+              onCloseCreateInitially={() => setOpenCreateBudgetModal(false)}
+            />
+          )}
 
-      {section === 'income' && (
-        <IncomePage budget={activeBudget} summary={summary} onUpdate={updateActiveBudget} />
-      )}
+          {section === 'income' && activeBudget && summary && (
+            <IncomePage budget={activeBudget} summary={summary} onUpdate={updateActiveBudget} />
+          )}
 
-      {section === 'expenses' && (
-        <ExpensesPage budget={activeBudget} summary={summary} onUpdate={updateActiveBudget} />
-      )}
+          {section === 'expenses' && activeBudget && summary && (
+            <ExpensesPage budget={activeBudget} summary={summary} onUpdate={updateActiveBudget} />
+          )}
 
-      {section === 'savings' && (
-        <SavingsPage budget={activeBudget} summary={summary} onUpdate={updateActiveBudget} />
-      )}
+          {section === 'savings' && activeBudget && summary && (
+            <SavingsPage budget={activeBudget} summary={summary} onUpdate={updateActiveBudget} />
+          )}
 
-      {section === 'investments' && (
-        <InvestmentsPage budget={activeBudget} summary={summary} onUpdate={updateActiveBudget} />
-      )}
+          {section === 'investments' && activeBudget && summary && (
+            <InvestmentsPage budget={activeBudget} summary={summary} onUpdate={updateActiveBudget} />
+          )}
 
-      {section === 'free-spending' && (
-        <FreeSpendingPage budget={activeBudget} summary={summary} onUpdate={updateActiveBudget} />
-      )}
+          {section === 'free-spending' && activeBudget && summary && (
+            <FreeSpendingPage
+              budget={activeBudget}
+              summary={summary}
+              onUpdate={updateActiveBudget}
+            />
+          )}
 
-      {section === 'checklist' && (
-        <ChecklistPage budget={activeBudget} summary={summary} onUpdate={updateActiveBudget} />
-      )}
+          {section === 'checklist' && activeBudget && summary && (
+            <ChecklistPage budget={activeBudget} summary={summary} onUpdate={updateActiveBudget} />
+          )}
 
-      {section === 'reports' && <ReportsPage budget={activeBudget} summary={summary} />}
+          {section === 'reports' && activeBudget && summary && (
+            <ReportsPage budget={activeBudget} summary={summary} />
+          )}
 
-      {section === 'settings' && (
-        <SettingsPage
-          settings={state.settings}
-          authUser={authUser}
-          onUpdateSettings={updateSettings}
-          onChangeCurrency={changeDefaultCurrency}
-          onChangePassword={changePassword}
-          onExport={exportData}
-          onImport={importData}
-          onResetDemo={resetToDemo}
-        />
+          {section === 'settings' && (
+            <SettingsPage
+              settings={settings}
+              authUser={authUser}
+              onUpdateSettings={updateSettings}
+              onChangeCurrency={changeDefaultCurrency}
+              onChangePassword={changePassword}
+              onExport={exportData}
+              onImport={importData}
+              onResetDemo={resetToDemo}
+            />
+          )}
+        </>
       )}
     </AppShell>
   );

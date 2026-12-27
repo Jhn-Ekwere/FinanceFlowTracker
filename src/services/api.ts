@@ -1,9 +1,45 @@
-import type { FinanceStoreState } from '@/types/finance';
+import type {
+  BudgetPlan,
+  CurrencyCode,
+  FinanceStoreState,
+  NavSection,
+  UserSettings,
+} from '@/types/finance';
 
 export interface AuthUser {
   id: string;
   name: string;
   email: string;
+}
+
+export interface BudgetMetaItem {
+  id: string;
+  name: string;
+  monthLabel: string;
+  year: number;
+  month: number;
+  currency: CurrencyCode;
+  note: string;
+  updatedAt: string;
+  expensesCount: number;
+  cyclesCount: number;
+}
+
+export interface WorkspaceMetaResponse {
+  activeBudgetId: string;
+  settings: UserSettings;
+  budgets: BudgetMetaItem[];
+  overdueCount: number;
+  updatedAt: string;
+}
+
+export interface PageDataResponse {
+  section: NavSection;
+  budgetId: string;
+  updatedAt: string | null;
+  budget?: BudgetPlan;
+  budgets?: BudgetPlan[];
+  settings?: UserSettings;
 }
 
 export interface AuthResponse {
@@ -169,5 +205,30 @@ export function apiSaveWorkspace(
   return requestJson<{ ok: boolean; updatedAt: string }>('/workspace', {
     method: 'PUT',
     body: JSON.stringify({ state }),
+  });
+}
+
+export function apiGetWorkspaceMeta(): Promise<WorkspaceMetaResponse> {
+  return requestJson<WorkspaceMetaResponse>('/workspace-meta', {
+    method: 'GET',
+  });
+}
+
+export function apiGetPageData(
+  section: NavSection,
+  budgetId: string
+): Promise<PageDataResponse> {
+  const qs = new URLSearchParams({ section, budgetId }).toString();
+  return requestJson<PageDataResponse>(`/page-data?${qs}`, {
+    method: 'GET',
+  });
+}
+
+export function apiPatchPageData(
+  payload: Record<string, unknown>
+): Promise<{ ok: boolean; updatedAt: string }> {
+  return requestJson<{ ok: boolean; updatedAt: string }>('/page-data', {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
   });
 }
