@@ -46,9 +46,9 @@ export function WealthTrackerCards({
 
     const nextRecord: WealthTransferRecord = {
       plannedAmount: planned,
-      actualAmount: existing?.actualAmount || planned,
+      actualAmount: nextCompleted ? planned : 0,
       completed: nextCompleted,
-      completedDate: nextCompleted ? existing?.completedDate || today : null,
+      completedDate: nextCompleted ? today : null,
       dueDate: existing?.dueDate || toISODate(activeCycle.year, activeCycle.month, 3),
       note: existing?.note || '',
     };
@@ -74,7 +74,7 @@ export function WealthTrackerCards({
     const field = kind === 'savings' ? 'savingsRecord' : 'investmentRecord';
     const planned = kind === 'savings' ? summary.savingsAmount : summary.investmentsAmount;
     const existing = activeCycle[field];
-    const currentAmount = existing?.actualAmount ?? planned;
+    const currentAmount = existing?.completed ? existing.actualAmount : planned;
     setEditKind(kind);
     setEditAmount(currentAmount ? String(currentAmount) : '');
     setEditDate(existing?.completedDate || getTodayISO());
