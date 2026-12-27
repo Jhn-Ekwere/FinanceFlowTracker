@@ -225,8 +225,8 @@ export function SavingsPage({ budget, summary, onUpdate }: SavingsPageProps) {
               <Card key={goal.id}>
                 <CardContent className="p-5">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <h3 className="font-semibold text-foreground">{goal.name}</h3>
                         {goal.isEmergencyFund && <Badge variant="emerald">Emergency Fund</Badge>}
                       </div>

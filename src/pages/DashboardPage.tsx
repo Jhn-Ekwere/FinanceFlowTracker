@@ -164,7 +164,7 @@ export function DashboardPage({
               </div>
             </div>
 
-            <div className="min-w-[240px] rounded-xl border border-emerald-200/70 bg-card/90 p-3.5">
+            <div className="w-full rounded-xl border border-emerald-200/70 bg-card/90 p-3.5 lg:w-[260px] lg:shrink-0">
               <div className="flex items-center justify-between text-xs font-medium">
                 <span className="text-muted-foreground">Emergency Fund Progress</span>
                 <span className="font-bold text-primary tabular-nums">{emergencyPct}%</span>
@@ -250,14 +250,14 @@ export function DashboardPage({
         </Card>
 
         <Card className="lg:col-span-7">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <div>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+            <div className="min-w-0">
               <CardTitle>Complete Monthly Budget</CardTitle>
               <CardDescription>
                 Income, planned allocations, and annual wealth projection
               </CardDescription>
             </div>
-            <Button variant="link" size="sm" onClick={() => onNavigate('income')}>
+            <Button variant="link" size="sm" onClick={() => onNavigate('income')} className="shrink-0">
               Edit Plan →
             </Button>
           </CardHeader>
@@ -347,15 +347,15 @@ export function DashboardPage({
       {/* Bottom Row */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <div>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+            <div className="min-w-0">
               <CardTitle>Payment Tracker · {activeCycle?.label || budget.monthLabel}</CardTitle>
               <CardDescription>
                 {paidCount} of {payments.length} essential expenses paid
                 {overduePayments.length > 0 && ` · ${overduePayments.length} overdue`}
               </CardDescription>
             </div>
-            <Button variant="link" size="sm" onClick={() => onNavigate('checklist')}>
+            <Button variant="link" size="sm" onClick={() => onNavigate('checklist')} className="shrink-0">
               Open Checklist →
             </Button>
           </CardHeader>
@@ -407,14 +407,14 @@ export function DashboardPage({
         </Card>
 
         <Card className="lg:col-span-5">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <div>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+            <div className="min-w-0">
               <CardTitle>Remaining Balance Allocation</CardTitle>
               <CardDescription>
                 How your remaining {fmtFull(summary.remainingBalance)} is assigned
               </CardDescription>
             </div>
-            <Button variant="link" size="sm" onClick={() => onNavigate('savings')}>
+            <Button variant="link" size="sm" onClick={() => onNavigate('savings')} className="shrink-0">
               Manage →
             </Button>
           </CardHeader>

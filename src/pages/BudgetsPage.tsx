@@ -138,14 +138,14 @@ export function BudgetsPage({
               <div>
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <CardTitle>{b.name}</CardTitle>
+                    <div className="min-w-0">
+                      <CardTitle className="truncate">{b.name}</CardTitle>
                       <p className="mt-1 text-xs font-medium text-muted-foreground">
                         {b.monthLabel} · {CURRENCIES[b.currency]?.name} ({b.currency})
                       </p>
                     </div>
                     {isActive && (
-                      <Badge variant="emerald">
+                      <Badge variant="emerald" className="shrink-0">
                         <CheckCircle2 className="h-3 w-3" /> Active
                       </Badge>
                     )}
