@@ -1,11 +1,11 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { Download, RotateCcw, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { SectionHeader } from '@/components/ui/Primitives';
+import { ConfirmDialog, SectionHeader } from '@/components/ui/Primitives';
 import {
   Select,
   SelectContent,
@@ -33,6 +33,7 @@ export function SettingsPage({
   onResetDemo,
 }: SettingsPageProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -150,15 +151,7 @@ export function SettingsPage({
 
             <Button
               variant="destructive"
-              onClick={() => {
-                if (
-                  window.confirm(
-                    'Reset your workspace to a fresh blank budget? All current budgets and payment records will be cleared.'
-                  )
-                ) {
-                  onResetDemo();
-                }
-              }}
+              onClick={() => setResetDialogOpen(true)}
               className="w-full"
             >
               <RotateCcw className="h-4 w-4" />
@@ -167,6 +160,15 @@ export function SettingsPage({
           </CardContent>
         </Card>
       </div>
+
+      <ConfirmDialog
+        open={resetDialogOpen}
+        onClose={() => setResetDialogOpen(false)}
+        onConfirm={onResetDemo}
+        title="Reset Workspace"
+        description="Reset your workspace to a fresh blank budget? All current budgets, goals, and payment records will be permanently cleared."
+        confirmLabel="Yes, Reset Workspace"
+      />
     </div>
   );
 }

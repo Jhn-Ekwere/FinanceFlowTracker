@@ -80,7 +80,7 @@ export function ReportsPage({ budget, summary }: ReportsPageProps) {
               <Download className="h-4 w-4" />
               Export CSV
             </Button>
-            <Button onClick={() => window.print()} className="no-print">
+            <Button onClick={() => globalThis.print()} className="no-print">
               <Printer className="h-4 w-4" />
               Print / Save PDF
             </Button>

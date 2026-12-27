@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Modal, SectionHeader } from '@/components/ui/Primitives';
+import { ConfirmDialog, Modal, SectionHeader } from '@/components/ui/Primitives';
 import {
   Select,
   SelectContent,
@@ -57,6 +57,7 @@ export function BudgetsPage({
   const now = new Date();
   const [modalOpen, setModalOpen] = useState(Boolean(openCreateInitially));
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<BudgetPlan | null>(null);
 
   const [name, setName] = useState('');
   const [year, setYear] = useState(now.getFullYear());
@@ -221,11 +222,7 @@ export function BudgetsPage({
                 <Button
                   variant="outline"
                   size="icon"
-                  onClick={() => {
-                    if (window.confirm(`Delete "${b.name}"? This cannot be undone.`)) {
-                      onDelete(b.id);
-                    }
-                  }}
+                  onClick={() => setDeleteTarget(b)}
                   disabled={budgets.length <= 1}
                   title="Delete budget"
                   className="text-destructive hover:bg-rose-50 hover:text-destructive"
@@ -337,6 +334,20 @@ export function BudgetsPage({
           </div>
         </form>
       </Modal>
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) onDelete(deleteTarget.id);
+        }}
+        title="Delete Budget"
+        description={
+          deleteTarget
+            ? `Are you sure you want to delete "${deleteTarget.name}" (${deleteTarget.monthLabel})? This action cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete Budget"
+      />
     </div>
   );
 }
