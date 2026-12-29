@@ -6,18 +6,21 @@ import {
   CheckCircle2,
   Clock,
   Edit3,
+  ListPlus,
   Plus,
   Trash2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { WealthTrackerCards } from '@/components/finance/WealthTrackerCards';
+import { ExpenseSpendingLogPage } from '@/pages/ExpenseSpendingLogPage';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DatePicker, DateRangePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Modal, SectionHeader, StatCard } from '@/components/ui/Primitives';
+import { Progress } from '@/components/ui/progress';
 import {
   Select,
   SelectContent,
@@ -39,6 +42,8 @@ import type {
   BudgetSummary,
   ExpenseCategory,
   ExpensePaymentRecord,
+  ExpenseSpendEntry,
+  PaymentMode,
   PaymentStatus,
 } from '@/types/finance';
 import {
@@ -49,6 +54,7 @@ import {
   generateId,
   getDaysInMonth,
   getEffectivePaymentStatus,
+  getPaymentSpentAmount,
   getTodayISO,
   MONTH_NAMES,
   toISODate,
@@ -94,6 +100,7 @@ export function ChecklistPage({ budget, summary, onUpdate }: ChecklistPageProps)
   const [editingRecord, setEditingRecord] = useState<ExpensePaymentRecord | null>(null);
   const [rName, setRName] = useState('');
   const [rCategory, setRCategory] = useState<ExpenseCategory>('Utilities');
+  const [rPaymentMode, setRPaymentMode] = useState<PaymentMode>('once');
   const [rAmount, setRAmount] = useState('');
   const [rPeriodStart, setRPeriodStart] = useState('');
   const [rPeriodEnd, setRPeriodEnd] = useState('');
@@ -102,14 +109,23 @@ export function ChecklistPage({ budget, summary, onUpdate }: ChecklistPageProps)
   const [rPaidDate, setRPaidDate] = useState('');
   const [rNote, setRNote] = useState('');
 
+  // Spending Log Page state (for expenses paid in bits, e.g. Groceries)
+  const [spendPagePaymentId, setSpendPagePaymentId] = useState<string | null>(null);
+
   const payments = activeCycle?.expensePayments || [];
+  const activeSpendRecord =
+    payments.find((p) => p.id === spendPagePaymentId) || null;
   const totalDue = payments.reduce((s, p) => s + p.amount, 0);
   const paidItems = payments.filter((p) => getEffectivePaymentStatus(p) === 'paid');
-  const pendingItems = payments.filter((p) => getEffectivePaymentStatus(p) === 'pending');
+  const pendingItems = payments.filter(
+    (p) =>
+      getEffectivePaymentStatus(p) === 'pending' ||
+      getEffectivePaymentStatus(p) === 'partial'
+  );
   const overdueItems = payments.filter((p) => getEffectivePaymentStatus(p) === 'overdue');
 
-  const paidAmount = paidItems.reduce((s, p) => s + p.amount, 0);
-  const unpaidAmount = totalDue - paidAmount;
+  const paidAmount = payments.reduce((s, p) => s + getPaymentSpentAmount(p), 0);
+  const unpaidAmount = Math.max(0, totalDue - paidAmount);
 
   const filteredPayments = payments.filter((p) => {
     if (statusFilter === 'all') return true;
@@ -165,6 +181,7 @@ export function ChecklistPage({ budget, summary, onUpdate }: ChecklistPageProps)
     setEditingRecord(null);
     setRName('');
     setRCategory('Utilities');
+    setRPaymentMode('once');
     setRAmount('');
     setRPeriodStart(toISODate(y, m, 1));
     setRPeriodEnd(toISODate(y, m, lastDay));
@@ -179,6 +196,7 @@ export function ChecklistPage({ budget, summary, onUpdate }: ChecklistPageProps)
     setEditingRecord(rec);
     setRName(rec.name);
     setRCategory(rec.category);
+    setRPaymentMode(rec.paymentMode || 'once');
     setRAmount(rec.amount ? String(rec.amount) : '');
     setRPeriodStart(rec.periodStart);
     setRPeriodEnd(rec.periodEnd);
@@ -197,6 +215,8 @@ export function ChecklistPage({ budget, summary, onUpdate }: ChecklistPageProps)
       expenseId: editingRecord?.expenseId,
       name: rName.trim(),
       category: rCategory,
+      paymentMode: rPaymentMode,
+      spendLogs: editingRecord?.spendLogs || [],
       amount: Math.max(0, Number(rAmount) || 0),
       periodStart: rPeriodStart,
       periodEnd: rPeriodEnd,
@@ -245,6 +265,68 @@ export function ChecklistPage({ budget, summary, onUpdate }: ChecklistPageProps)
     );
   };
 
+  const handleAddSpendEntry = (payload: Omit<ExpenseSpendEntry, 'id'>) => {
+    if (!activeCycle || !activeSpendRecord) return;
+    const entry: ExpenseSpendEntry = {
+      id: generateId('spd'),
+      ...payload,
+    };
+
+    onUpdate(
+      (b) => ({
+        ...b,
+        paymentCycles: b.paymentCycles.map((cyc) => {
+          if (cyc.id !== activeCycle.id) return cyc;
+          return {
+            ...cyc,
+            expensePayments: cyc.expensePayments.map((p) => {
+              if (p.id !== activeSpendRecord.id) return p;
+              const nextLogs = [entry, ...(p.spendLogs || [])];
+              const totalSpent = nextLogs.reduce((s, x) => s + x.amount, 0);
+              const reachedBudget = p.amount > 0 && totalSpent >= p.amount;
+              return {
+                ...p,
+                paymentMode: 'bits',
+                spendLogs: nextLogs,
+                status: reachedBudget ? 'paid' : p.status,
+                paidDate: reachedBudget ? entry.date : p.paidDate,
+              };
+            }),
+          };
+        }),
+      }),
+      `Logged ${fmt(entry.amount)} under ${activeSpendRecord.name}`
+    );
+  };
+
+  const handleDeleteSpendEntry = (paymentId: string, entryId: string) => {
+    if (!activeCycle) return;
+    onUpdate(
+      (b) => ({
+        ...b,
+        paymentCycles: b.paymentCycles.map((cyc) => {
+          if (cyc.id !== activeCycle.id) return cyc;
+          return {
+            ...cyc,
+            expensePayments: cyc.expensePayments.map((p) => {
+              if (p.id !== paymentId) return p;
+              const nextLogs = (p.spendLogs || []).filter((x) => x.id !== entryId);
+              const totalSpent = nextLogs.reduce((s, x) => s + x.amount, 0);
+              const reachedBudget = p.amount > 0 && totalSpent >= p.amount;
+              return {
+                ...p,
+                spendLogs: nextLogs,
+                status: reachedBudget ? 'paid' : 'pending',
+                paidDate: reachedBudget ? p.paidDate : null,
+              };
+            }),
+          };
+        }),
+      }),
+      'Spending entry removed'
+    );
+  };
+
   const toggleActionItem = (actionId: string) => {
     if (!activeCycle) return;
     onUpdate((b) => ({
@@ -267,6 +349,20 @@ export function ChecklistPage({ budget, summary, onUpdate }: ChecklistPageProps)
       ),
     }));
   };
+
+  // Render full dedicated Spending Log page when a paid-in-bits expense is opened
+  if (activeSpendRecord && activeCycle) {
+    return (
+      <ExpenseSpendingLogPage
+        record={activeSpendRecord}
+        cycleLabel={activeCycle.label}
+        currency={budget.currency}
+        onBack={() => setSpendPagePaymentId(null)}
+        onAddEntry={handleAddSpendEntry}
+        onDeleteEntry={(entryId) => handleDeleteSpendEntry(activeSpendRecord.id, entryId)}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -358,6 +454,7 @@ export function ChecklistPage({ budget, summary, onUpdate }: ChecklistPageProps)
               <TabsList>
                 <TabsTrigger value="all">All</TabsTrigger>
                 <TabsTrigger value="pending">Pending</TabsTrigger>
+                <TabsTrigger value="partial">In Bits</TabsTrigger>
                 <TabsTrigger value="overdue">Overdue</TabsTrigger>
                 <TabsTrigger value="paid">Paid</TabsTrigger>
               </TabsList>
@@ -392,14 +489,45 @@ export function ChecklistPage({ budget, summary, onUpdate }: ChecklistPageProps)
               ) : (
                 filteredPayments.map((rec) => {
                   const effStatus = getEffectivePaymentStatus(rec);
+                  const isBits = rec.paymentMode === 'bits';
+                  const spent = getPaymentSpentAmount(rec);
+                  const pct =
+                    rec.amount > 0 ? Math.min(100, Math.round((spent / rec.amount) * 100)) : 0;
+                  const logCount = (rec.spendLogs || []).length;
+
                   return (
                     <TableRow key={rec.id}>
                       <TableCell className="pl-6">
-                        <p className="font-semibold text-foreground">{rec.name}</p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {isBits ? (
+                            <button
+                              type="button"
+                              onClick={() => setSpendPagePaymentId(rec.id)}
+                              className="text-left font-semibold text-foreground hover:text-primary hover:underline cursor-pointer"
+                            >
+                              {rec.name}
+                            </button>
+                          ) : (
+                            <p className="font-semibold text-foreground">{rec.name}</p>
+                          )}
+                          {isBits && (
+                            <Badge variant="partial" className="text-[10px]">
+                              In bits · {logCount} {logCount === 1 ? 'log' : 'logs'}
+                            </Badge>
+                          )}
+                        </div>
                         <p className="text-xs text-muted-foreground">
                           {rec.category}
                           {rec.note ? ` · ${rec.note}` : ''}
                         </p>
+                        {isBits && (
+                          <div className="mt-1.5 max-w-[200px] space-y-1">
+                            <Progress value={pct} className="h-1.5" />
+                            <p className="text-[11px] text-muted-foreground tabular-nums">
+                              Spent {fmt(spent)} / {fmt(rec.amount)} ({pct}%)
+                            </p>
+                          </div>
+                        )}
                       </TableCell>
                       <TableCell className="text-right font-semibold tabular-nums">
                         {fmt(rec.amount)}
@@ -417,19 +545,34 @@ export function ChecklistPage({ budget, summary, onUpdate }: ChecklistPageProps)
                         <Badge variant={effStatus}>
                           {effStatus === 'paid' && <CheckCircle2 className="h-3 w-3" />}
                           {effStatus === 'overdue' && <AlertTriangle className="h-3 w-3" />}
-                          {effStatus === 'pending' && <Clock className="h-3 w-3" />}
-                          {effStatus.charAt(0).toUpperCase() + effStatus.slice(1)}
+                          {(effStatus === 'pending' || effStatus === 'partial') && (
+                            <Clock className="h-3 w-3" />
+                          )}
+                          {effStatus === 'partial'
+                            ? 'In Progress'
+                            : effStatus.charAt(0).toUpperCase() + effStatus.slice(1)}
                         </Badge>
                       </TableCell>
                       <TableCell className="pr-6 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
-                          <Button
-                            size="sm"
-                            variant={rec.status === 'paid' ? 'secondary' : 'default'}
-                            onClick={() => togglePaymentStatus(rec)}
-                          >
-                            {rec.status === 'paid' ? 'Undo' : 'Mark Paid'}
-                          </Button>
+                          {isBits ? (
+                            <Button
+                              size="sm"
+                              variant={effStatus === 'paid' ? 'secondary' : 'default'}
+                              onClick={() => setSpendPagePaymentId(rec.id)}
+                            >
+                              <ListPlus className="h-3.5 w-3.5" />
+                              Spending Log
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant={rec.status === 'paid' ? 'secondary' : 'default'}
+                              onClick={() => togglePaymentStatus(rec)}
+                            >
+                              {rec.status === 'paid' ? 'Undo' : 'Mark Paid'}
+                            </Button>
+                          )}
                           <Button variant="ghost" size="icon" onClick={() => openEditRecord(rec)}>
                             <Edit3 className="h-4 w-4" />
                           </Button>
@@ -594,24 +737,40 @@ export function ChecklistPage({ budget, summary, onUpdate }: ChecklistPageProps)
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Status</Label>
+              <Label>Payment Style</Label>
               <Select
-                value={rStatus}
-                onValueChange={(v) => {
-                  const next = v as 'paid' | 'pending';
-                  setRStatus(next);
-                  if (next === 'paid' && !rPaidDate) setRPaidDate(getTodayISO());
-                }}
+                value={rPaymentMode}
+                onValueChange={(v) => setRPaymentMode(v as PaymentMode)}
               >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="pending">Pending</SelectItem>
-                  <SelectItem value="paid">Paid</SelectItem>
+                  <SelectItem value="once">Paid at once</SelectItem>
+                  <SelectItem value="bits">Paid in bits (spending log)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>Status</Label>
+            <Select
+              value={rStatus}
+              onValueChange={(v) => {
+                const next = v as 'paid' | 'pending';
+                setRStatus(next);
+                if (next === 'paid' && !rPaidDate) setRPaidDate(getTodayISO());
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="paid">Paid</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-1.5">

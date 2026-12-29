@@ -249,9 +249,10 @@ export function calculateBudgetSummary(budget: BudgetPlan, emergencyFundMonths =
       (emergencyGoal?.currentAmount || 0)
   );
 
-  const paidEssentialsThisMonth = (activeCycle?.expensePayments || [])
-    .filter((p) => p.status === 'paid')
-    .reduce((sum, p) => sum + p.amount, 0);
+  const paidEssentialsThisMonth = (activeCycle?.expensePayments || []).reduce(
+    (sum, p) => sum + getPaymentSpentAmount(p),
+    0
+  );
 
   const totalActualDeductionsThisMonth =
     paidEssentialsThisMonth +
@@ -360,7 +361,30 @@ export function formatPeriodRange(startIso: string, endIso: string): string {
   return `${MONTH_SHORT[sM]} ${sD} – ${MONTH_SHORT[eM]} ${eD}`;
 }
 
-export function getEffectivePaymentStatus(record: ExpensePaymentRecord, referenceDate = getTodayISO()): PaymentStatus {
+export function getPaymentSpentAmount(record: ExpensePaymentRecord): number {
+  if (record.paymentMode === 'bits') {
+    const logs = record.spendLogs || [];
+    if (logs.length > 0) {
+      return logs.reduce((sum, entry) => sum + Math.max(0, entry.amount), 0);
+    }
+    return record.status === 'paid' ? record.amount : 0;
+  }
+  return record.status === 'paid' ? record.amount : 0;
+}
+
+export function getEffectivePaymentStatus(
+  record: ExpensePaymentRecord,
+  referenceDate = getTodayISO()
+): PaymentStatus {
+  if (record.paymentMode === 'bits') {
+    const spent = getPaymentSpentAmount(record);
+    if (record.status === 'paid' || (record.amount > 0 && spent >= record.amount)) {
+      return 'paid';
+    }
+    if (spent > 0) return 'partial';
+    if (record.dueDate && record.dueDate < referenceDate) return 'overdue';
+    return 'pending';
+  }
   if (record.status === 'paid') return 'paid';
   if (record.dueDate && record.dueDate < referenceDate) return 'overdue';
   return 'pending';
@@ -383,6 +407,8 @@ export function buildPaymentCycleFromBudget(
     name: exp.name,
     category: exp.category,
     amount: exp.amount,
+    paymentMode: exp.paymentMode || 'once',
+    spendLogs: [],
     periodStart,
     periodEnd,
     dueDate: toISODate(year, month, exp.defaultDueDay || 5),
@@ -546,7 +572,14 @@ export function convertBudgetCurrency(
     priorEmergencyFund: budget.priorEmergencyFund ? conv(budget.priorEmergencyFund) : 0,
     paymentCycles: budget.paymentCycles.map((cyc) => ({
       ...cyc,
-      expensePayments: cyc.expensePayments.map((p) => ({ ...p, amount: conv(p.amount) })),
+      expensePayments: cyc.expensePayments.map((p) => ({
+        ...p,
+        amount: conv(p.amount),
+        spendLogs: (p.spendLogs || []).map((entry) => ({
+          ...entry,
+          amount: conv(entry.amount),
+        })),
+      })),
       actionItems: cyc.actionItems.map((a) => ({
         ...a,
         amount: typeof a.amount === 'number' ? conv(a.amount) : a.amount,

@@ -224,6 +224,40 @@ describe('payment status & date formatting', () => {
     expect(formatPeriodRange('2026-12-01', '2026-12-31')).toBe('Dec 1–31');
     expect(formatPeriodRange('2026-12-10', '2027-01-09')).toBe('Dec 10 – Jan 9');
   });
+
+  it('tracks paid-in-bits expenses with spending logs, partial status, and live balance deductions', () => {
+    const budget = buildDecember2026TestBudget();
+    budget.essentialExpenses[4].paymentMode = 'bits'; // Groceries ₦25,700
+    const base = calculateBudgetSummary(budget, 3);
+    const dec = buildPaymentCycleFromBudget(budget, base, 2026, 12);
+
+    const groceries = dec.expensePayments.find((p) => p.name === 'Groceries')!;
+    expect(groceries.paymentMode).toBe('bits');
+    expect(getEffectivePaymentStatus(groceries, '2026-12-02')).toBe('pending');
+
+    // Log first grocery trip (₦10,000) -> partial status & deducted from balance
+    groceries.spendLogs = [
+      { id: 's1', title: 'Rice & oil', amount: 10000, date: '2026-12-03' },
+    ];
+    budget.paymentCycles = [dec];
+    budget.activeCycleId = dec.id;
+
+    expect(getEffectivePaymentStatus(groceries, '2026-12-04')).toBe('partial');
+    const partialSummary = calculateBudgetSummary(budget, 3);
+    expect(partialSummary.paidEssentialsThisMonth).toBe(10000);
+    expect(partialSummary.actualCashBalance).toBe(187558 - 10000);
+
+    // Log remaining ₦15,700 -> automatically becomes 'paid'
+    groceries.spendLogs.push({
+      id: 's2',
+      title: 'Market restock',
+      amount: 15700,
+      date: '2026-12-12',
+    });
+    expect(getEffectivePaymentStatus(groceries, '2026-12-12')).toBe('paid');
+    const fullSummary = calculateBudgetSummary(budget, 3);
+    expect(fullSummary.paidEssentialsThisMonth).toBe(25700);
+  });
 });
 
 describe('convertBudgetCurrency & formatCurrency', () => {

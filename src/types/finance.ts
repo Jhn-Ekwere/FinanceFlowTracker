@@ -41,12 +41,15 @@ export type ExpenseCategory =
   | 'Education'
   | 'Other';
 
+export type PaymentMode = 'once' | 'bits';
+
 export interface EssentialExpense {
   id: string;
   name: string;
   category: ExpenseCategory;
   amount: number;
   defaultDueDay: number; // 1 - 28
+  paymentMode?: PaymentMode; // 'once' (default) or 'bits' (e.g. Groceries)
   note?: string;
 }
 
@@ -105,7 +108,15 @@ export interface RemainingAllocation {
   note?: string;
 }
 
-export type PaymentStatus = 'paid' | 'pending' | 'overdue';
+export type PaymentStatus = 'paid' | 'partial' | 'pending' | 'overdue';
+
+export interface ExpenseSpendEntry {
+  id: string;
+  title: string;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  note?: string;
+}
 
 export interface ExpensePaymentRecord {
   id: string;
@@ -113,11 +124,13 @@ export interface ExpensePaymentRecord {
   name: string;
   category: ExpenseCategory;
   amount: number;
+  paymentMode?: PaymentMode;
+  spendLogs?: ExpenseSpendEntry[];
   periodStart: string; // YYYY-MM-DD
   periodEnd: string;   // YYYY-MM-DD
   dueDate: string;     // YYYY-MM-DD
   paidDate: string | null; // YYYY-MM-DD or null
-  status: 'paid' | 'pending'; // overdue is dynamically derived when status === 'pending' && today > dueDate
+  status: 'paid' | 'pending'; // overdue & partial are dynamically derived
   note?: string;
 }
 

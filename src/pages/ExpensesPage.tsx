@@ -22,7 +22,13 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import type { BudgetPlan, BudgetSummary, EssentialExpense, ExpenseCategory } from '@/types/finance';
+import type {
+  BudgetPlan,
+  BudgetSummary,
+  EssentialExpense,
+  ExpenseCategory,
+  PaymentMode,
+} from '@/types/finance';
 import { formatCurrency, generateId, getDaysInMonth, toISODate } from '@/utils/finance';
 
 interface ExpensesPageProps {
@@ -55,6 +61,7 @@ export function ExpensesPage({ budget, summary, onUpdate }: ExpensesPageProps) {
   const [category, setCategory] = useState<ExpenseCategory>('Food & Groceries');
   const [amount, setAmount] = useState('');
   const [defaultDueDay, setDefaultDueDay] = useState('5');
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>('once');
   const [note, setNote] = useState('');
 
   const filtered = budget.essentialExpenses.filter((e) => {
@@ -72,6 +79,7 @@ export function ExpensesPage({ budget, summary, onUpdate }: ExpensesPageProps) {
     setCategory('Food & Groceries');
     setAmount('');
     setDefaultDueDay('5');
+    setPaymentMode('once');
     setNote('');
     setModalOpen(true);
   };
@@ -82,6 +90,7 @@ export function ExpensesPage({ budget, summary, onUpdate }: ExpensesPageProps) {
     setCategory(item.category);
     setAmount(item.amount ? String(item.amount) : '');
     setDefaultDueDay(String(item.defaultDueDay || 5));
+    setPaymentMode(item.paymentMode || 'once');
     setNote(item.note || '');
     setModalOpen(true);
   };
@@ -98,8 +107,28 @@ export function ExpensesPage({ budget, summary, onUpdate }: ExpensesPageProps) {
           ...b,
           essentialExpenses: b.essentialExpenses.map((item) =>
             item.id === editing.id
-              ? { ...item, name: name.trim(), category, amount: numeric, defaultDueDay: dueDay, note: note.trim() }
+              ? {
+                  ...item,
+                  name: name.trim(),
+                  category,
+                  amount: numeric,
+                  defaultDueDay: dueDay,
+                  paymentMode,
+                  note: note.trim(),
+                }
               : item
+          ),
+          paymentCycles: b.paymentCycles.map((cyc) =>
+            cyc.id === b.activeCycleId
+              ? {
+                  ...cyc,
+                  expensePayments: cyc.expensePayments.map((p) =>
+                    p.expenseId === editing.id
+                      ? { ...p, name: name.trim(), category, paymentMode }
+                      : p
+                  ),
+                }
+              : cyc
           ),
         }),
         'Essential expense updated'
@@ -111,6 +140,7 @@ export function ExpensesPage({ budget, summary, onUpdate }: ExpensesPageProps) {
         category,
         amount: numeric,
         defaultDueDay: dueDay,
+        paymentMode,
         note: note.trim(),
       };
       onUpdate((b) => {
@@ -128,6 +158,8 @@ export function ExpensesPage({ budget, summary, onUpdate }: ExpensesPageProps) {
                 name: next.name,
                 category: next.category,
                 amount: next.amount,
+                paymentMode: next.paymentMode,
+                spendLogs: [],
                 periodStart: toISODate(cyc.year, cyc.month, 1),
                 periodEnd: toISODate(cyc.year, cyc.month, lastDay),
                 dueDate: toISODate(cyc.year, cyc.month, next.defaultDueDay),
@@ -160,7 +192,13 @@ export function ExpensesPage({ budget, summary, onUpdate }: ExpensesPageProps) {
         const updatedPayments = cyc.expensePayments.map((p) => {
           if (p.expenseId && expMap.has(p.expenseId) && p.status !== 'paid') {
             const exp = expMap.get(p.expenseId)!;
-            return { ...p, name: exp.name, category: exp.category, amount: exp.amount };
+            return {
+              ...p,
+              name: exp.name,
+              category: exp.category,
+              amount: exp.amount,
+              paymentMode: exp.paymentMode || 'once',
+            };
           }
           return p;
         });
@@ -173,6 +211,8 @@ export function ExpensesPage({ budget, summary, onUpdate }: ExpensesPageProps) {
             name: e.name,
             category: e.category,
             amount: e.amount,
+            paymentMode: e.paymentMode || 'once',
+            spendLogs: [],
             periodStart: toISODate(cyc.year, cyc.month, 1),
             periodEnd: toISODate(cyc.year, cyc.month, lastDay),
             dueDate: toISODate(cyc.year, cyc.month, e.defaultDueDay || 5),
@@ -265,6 +305,7 @@ export function ExpensesPage({ budget, summary, onUpdate }: ExpensesPageProps) {
               <TableRow>
                 <TableHead className="pl-6">Expense</TableHead>
                 <TableHead>Category</TableHead>
+                <TableHead>Payment Style</TableHead>
                 <TableHead>Default Due Day</TableHead>
                 <TableHead>Share</TableHead>
                 <TableHead className="text-right">Monthly Budget</TableHead>
@@ -274,7 +315,7 @@ export function ExpensesPage({ budget, summary, onUpdate }: ExpensesPageProps) {
             <TableBody>
               {filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
+                  <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">
                     No essential expenses match your filter.
                   </TableCell>
                 </TableRow>
@@ -289,11 +330,16 @@ export function ExpensesPage({ budget, summary, onUpdate }: ExpensesPageProps) {
                       <TableCell className="pl-6">
                         <p className="font-medium text-foreground">{item.name}</p>
                         {item.note && (
-                          <p className="text-xs text-muted-foreground">{item.note}</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">{item.note}</p>
                         )}
                       </TableCell>
                       <TableCell>
                         <Badge variant="neutral">{item.category}</Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={item.paymentMode === 'bits' ? 'partial' : 'neutral'}>
+                          {item.paymentMode === 'bits' ? 'Paid in bits' : 'Paid at once'}
+                        </Badge>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground tabular-nums">
                         Day {item.defaultDueDay || 1} of month
@@ -326,7 +372,7 @@ export function ExpensesPage({ budget, summary, onUpdate }: ExpensesPageProps) {
             </TableBody>
             <TableFooter>
               <TableRow>
-                <TableCell colSpan={4} className="pl-6 font-bold">
+                <TableCell colSpan={5} className="pl-6 font-bold">
                   Total Essential Monthly Expenses
                 </TableCell>
                 <TableCell className="text-right font-bold tabular-nums">
@@ -385,17 +431,34 @@ export function ExpensesPage({ budget, summary, onUpdate }: ExpensesPageProps) {
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label>Monthly Budget Amount</Label>
-            <Input
-              type="number"
-              min={0}
-              required
-              placeholder="0"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="tabular-nums"
-            />
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label>Monthly Budget Amount</Label>
+              <Input
+                type="number"
+                min={0}
+                required
+                placeholder="0"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="tabular-nums"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Payment Style</Label>
+              <Select
+                value={paymentMode}
+                onValueChange={(v) => setPaymentMode(v as PaymentMode)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="once">Paid at once</SelectItem>
+                  <SelectItem value="bits">Paid in bits (spending log)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           <div className="space-y-1.5">

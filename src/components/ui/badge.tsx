@@ -12,6 +12,7 @@ const badgeVariants = cva(
         destructive: 'border-rose-200 bg-rose-50 text-rose-700',
         outline: 'text-foreground',
         paid: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+        partial: 'border-sky-200 bg-sky-50 text-sky-700',
         emerald: 'border-emerald-200 bg-emerald-50 text-emerald-700',
         pending: 'border-amber-200 bg-amber-50 text-amber-700',
         overdue: 'border-rose-200 bg-rose-50 text-rose-700',
