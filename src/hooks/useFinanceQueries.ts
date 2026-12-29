@@ -21,6 +21,12 @@ import {
   type PageDataResponse,
 } from '@/services/api';
 import { fetchExchangeRate, type ExchangeRateResult } from '@/services/exchangeRates';
+import type { ParsedFinanceAction } from '@/services/localCommandParser';
+import {
+  clearOfflineActionQueue,
+  enqueueOfflineAction,
+  getOfflineActionQueue,
+} from '@/services/offlineQueue';
 import type {
   BudgetPlan,
   CurrencyCode,
@@ -33,7 +39,9 @@ import {
   calculateBudgetSummary,
   convertBudgetCurrency,
   generateId,
+  getTodayISO,
   MONTH_NAMES,
+  toISODate,
 } from '@/utils/finance';
 
 function clearLegacyLocalCaches() {
@@ -244,6 +252,204 @@ export function useFinanceApp(activeSection: NavSection) {
       notify(err instanceof Error ? err.message : 'Action failed');
     },
   });
+
+  const executeVoiceAction = useCallback(
+    async (action: ParsedFinanceAction) => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        enqueueOfflineAction(action);
+        notify('Saved offline — will sync automatically when back online');
+        return;
+      }
+
+      if (action.type === 'add_reminder_note') {
+        const existing = metaQuery.data?.settings.reminderNotes || [];
+        const nextNote = {
+          id: generateId('note'),
+          text: action.text,
+          done: false,
+          createdAt: new Date().toISOString(),
+          completedAt: null,
+        };
+        await actionMutation.mutateAsync({
+          action: 'update_settings',
+          updates: { reminderNotes: [nextNote, ...existing] },
+        });
+        notify(`Reminder added: "${action.text}"`);
+        return;
+      }
+
+      const ws = await apiGetWorkspace();
+      const fullState = ws.state;
+      if (!fullState) throw new Error('Workspace unavailable');
+      const budget =
+        fullState.budgets.find((b) => b.id === (activeBudgetId || fullState.activeBudgetId)) ||
+        fullState.budgets[0];
+      if (!budget) throw new Error('No active budget found');
+
+      const activeCycle =
+        budget.paymentCycles.find((c) => c.id === budget.activeCycleId) || budget.paymentCycles[0];
+
+      if (action.type === 'add_expense_spend_log' && activeCycle) {
+        const target = activeCycle.expensePayments.find(
+          (p) => p.name.toLowerCase() === action.expenseName.toLowerCase()
+        );
+        if (!target) {
+          throw new Error(`Could not find "${action.expenseName}" in your current checklist.`);
+        }
+        const entry = {
+          id: generateId('spd'),
+          title: action.title,
+          amount: action.amount,
+          date: action.date || getTodayISO(),
+          note: action.note || 'Added via Voice Assistant',
+        };
+        const nextCycles = budget.paymentCycles.map((cyc) => {
+          if (cyc.id !== activeCycle.id) return cyc;
+          return {
+            ...cyc,
+            expensePayments: cyc.expensePayments.map((p) => {
+              if (p.id !== target.id) return p;
+              const nextLogs = [entry, ...(p.spendLogs || [])];
+              const totalSpent = nextLogs.reduce((s, x) => s + x.amount, 0);
+              const reached = p.amount > 0 && totalSpent >= p.amount;
+              return {
+                ...p,
+                paymentMode: 'bits' as const,
+                spendLogs: nextLogs,
+                status: reached ? ('paid' as const) : p.status,
+                paidDate: reached ? entry.date : p.paidDate,
+              };
+            }),
+          };
+        });
+        await actionMutation.mutateAsync({
+          action: 'patch_budget',
+          budgetId: budget.id,
+          patch: { paymentCycles: nextCycles },
+        });
+        notify(`Logged "${action.title}" under ${target.name}`);
+        return;
+      }
+
+      if (action.type === 'mark_expense_paid' && activeCycle) {
+        const target = activeCycle.expensePayments.find(
+          (p) => p.name.toLowerCase() === action.expenseName.toLowerCase()
+        );
+        if (!target) {
+          throw new Error(`Could not find "${action.expenseName}" in your current checklist.`);
+        }
+        const nextCycles = budget.paymentCycles.map((cyc) =>
+          cyc.id !== activeCycle.id
+            ? cyc
+            : {
+                ...cyc,
+                expensePayments: cyc.expensePayments.map((p) =>
+                  p.id === target.id
+                    ? { ...p, status: 'paid' as const, paidDate: action.date || getTodayISO() }
+                    : p
+                ),
+              }
+        );
+        await actionMutation.mutateAsync({
+          action: 'patch_budget',
+          budgetId: budget.id,
+          patch: { paymentCycles: nextCycles },
+        });
+        notify(`Marked "${target.name}" as paid`);
+        return;
+      }
+
+      if (action.type === 'add_free_spending') {
+        const nextLog = {
+          id: generateId('fs'),
+          title: action.title,
+          category: action.category,
+          amount: action.amount,
+          date: action.date || getTodayISO(),
+        };
+        await actionMutation.mutateAsync({
+          action: 'patch_budget',
+          budgetId: budget.id,
+          patch: { freeSpendingLogs: [nextLog, ...budget.freeSpendingLogs] },
+        });
+        notify(`Logged "${action.title}" under Free Spending`);
+        return;
+      }
+
+      if (action.type === 'add_emergency_log') {
+        const nextLog = {
+          id: generateId('ef'),
+          title: action.title,
+          type: action.entryType,
+          amount: action.amount,
+          date: action.date || getTodayISO(),
+        };
+        await actionMutation.mutateAsync({
+          action: 'patch_budget',
+          budgetId: budget.id,
+          patch: { emergencyFundLogs: [nextLog, ...(budget.emergencyFundLogs || [])] },
+        });
+        notify(`Logged emergency ${action.entryType}: "${action.title}"`);
+        return;
+      }
+
+      if (action.type === 'mark_wealth_completed' && activeCycle) {
+        const summary = calculateBudgetSummary(
+          budget,
+          fullState.settings.emergencyFundMonths || 3
+        );
+        const field =
+          action.kind === 'savings'
+            ? 'savingsRecord'
+            : action.kind === 'investments'
+            ? 'investmentRecord'
+            : 'emergencyFundRecord';
+        const planned =
+          action.kind === 'savings'
+            ? summary.savingsAmount
+            : action.kind === 'investments'
+            ? summary.investmentsAmount
+            : summary.emergencyFundMonthly;
+        const nextCycles = budget.paymentCycles.map((cyc) =>
+          cyc.id !== activeCycle.id
+            ? cyc
+            : {
+                ...cyc,
+                [field]: {
+                  plannedAmount: planned,
+                  actualAmount: planned,
+                  completed: true,
+                  completedDate: getTodayISO(),
+                  dueDate: toISODate(cyc.year, cyc.month, 3),
+                },
+              }
+        );
+        await actionMutation.mutateAsync({
+          action: 'patch_budget',
+          budgetId: budget.id,
+          patch: { paymentCycles: nextCycles },
+        });
+        notify(`Marked ${activeCycle.label} ${action.kind} as completed`);
+      }
+    },
+    [actionMutation, activeBudgetId, metaQuery.data?.settings.reminderNotes, notify]
+  );
+
+  // Replay any offline-queued voice actions automatically when browser comes back online
+  useEffect(() => {
+    if (!authUser) return;
+    const replay = async () => {
+      const queued = getOfflineActionQueue();
+      if (queued.length === 0) return;
+      clearOfflineActionQueue();
+      for (const item of queued) {
+        await executeVoiceAction(item.action).catch(() => {});
+      }
+      notify(`Synced ${queued.length} offline voice ${queued.length === 1 ? 'action' : 'actions'}`);
+    };
+    globalThis.addEventListener('online', replay);
+    return () => globalThis.removeEventListener('online', replay);
+  }, [authUser, executeVoiceAction, notify]);
 
   const updateActiveBudget = useCallback(
     (updater: (budget: BudgetPlan) => BudgetPlan, toastMessage?: string) => {
@@ -561,6 +767,7 @@ export function useFinanceApp(activeSection: NavSection) {
     markNotificationRead,
     markAllNotificationsRead,
     sendDueEmailNow,
+    executeVoiceAction,
     syncStatus,
     toast,
     signIn,

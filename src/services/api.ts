@@ -27,6 +27,7 @@ export interface BudgetMetaItem {
 
 export interface WorkspaceMetaResponse {
   activeBudgetId: string;
+  activeExpenseNames?: string[];
   settings: UserSettings;
   budgets: BudgetMetaItem[];
   overdueCount: number;

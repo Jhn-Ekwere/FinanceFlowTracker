@@ -151,10 +151,17 @@ export const handler: Handler = async (event) => {
       cyclesCount: Array.isArray(b.paymentCycles) ? b.paymentCycles.length : 0,
     }));
 
+    const activeExpenseNames = Array.isArray(activeBudget.essentialExpenses)
+      ? (activeBudget.essentialExpenses as Array<{ name?: string }>)
+          .map((e) => e.name)
+          .filter((n): n is string => Boolean(n))
+      : [];
+
     return jsonResponse(
       200,
       {
         activeBudgetId: activeBudget.id,
+        activeExpenseNames,
         settings: state.settings,
         budgets: budgetsMeta,
         overdueCount,

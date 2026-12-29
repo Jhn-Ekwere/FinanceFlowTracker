@@ -2,15 +2,19 @@ import React, { useRef, useState } from 'react';
 import {
   Bell,
   CheckCircle2,
+  Cpu,
   Download,
   Eye,
   EyeOff,
   KeyRound,
   Loader2,
   Mail,
+  Mic,
   RotateCcw,
   Upload,
 } from 'lucide-react';
+import { Progress } from '@/components/ui/progress';
+import { edgeAiClient } from '@/services/edgeAiClient';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -61,6 +65,50 @@ export function SettingsPage({
   const [conversionError, setConversionError] = useState<string | null>(null);
   const [sendingReminder, setSendingReminder] = useState(false);
   const [reminderFeedback, setReminderFeedback] = useState<string | null>(null);
+
+  const [sttLoading, setSttLoading] = useState(false);
+  const [sttProgress, setSttProgress] = useState(edgeAiClient.sttReady ? 100 : 0);
+  const [sttReady, setSttReady] = useState(edgeAiClient.sttReady);
+  const [llmLoading, setLlmLoading] = useState(false);
+  const [llmProgress, setLlmProgress] = useState(edgeAiClient.llmReady ? 100 : 0);
+  const [llmReady, setLlmReady] = useState(edgeAiClient.llmReady);
+  const [aiError, setAiError] = useState<string | null>(null);
+
+  const handleDownloadStt = async () => {
+    setAiError(null);
+    setSttLoading(true);
+    const unsub = edgeAiClient.onProgress((ev) => {
+      if (ev.model === 'stt' && typeof ev.progress === 'number') setSttProgress(ev.progress);
+    });
+    try {
+      await edgeAiClient.loadSttModel();
+      setSttProgress(100);
+      setSttReady(true);
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'Failed to download Whisper STT model');
+    } finally {
+      unsub();
+      setSttLoading(false);
+    }
+  };
+
+  const handleDownloadLlm = async () => {
+    setAiError(null);
+    setLlmLoading(true);
+    const unsub = edgeAiClient.onProgress((ev) => {
+      if (ev.model === 'llm' && typeof ev.progress === 'number') setLlmProgress(ev.progress);
+    });
+    try {
+      await edgeAiClient.loadLlmModel();
+      setLlmProgress(100);
+      setLlmReady(true);
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'Failed to download Offline Edge LLM');
+    } finally {
+      unsub();
+      setLlmLoading(false);
+    }
+  };
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -433,6 +481,115 @@ export function SettingsPage({
                 )}
                 {sendingReminder ? 'Checking due expenses…' : 'Check & Send Reminder Email Now'}
               </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Voice & Offline Edge AI */}
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <CardTitle>Voice Assistant &amp; Offline Edge AI</CardTitle>
+                <CardDescription className="mt-1">
+                  100% free in-browser speech-to-text and offline command parsing. Download models
+                  once to cache them in your browser for offline use.
+                </CardDescription>
+              </div>
+              <Badge variant="emerald">
+                <Cpu className="h-3 w-3" />
+                Free Edge AI
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="prefer-offline-stt"
+                checked={Boolean(settings.preferOfflineStt)}
+                onCheckedChange={(checked) =>
+                  onUpdateSettings({ preferOfflineStt: Boolean(checked) })
+                }
+              />
+              <Label htmlFor="prefer-offline-stt" className="text-sm font-normal cursor-pointer">
+                Always use Offline Whisper Tiny STT (instead of browser Web Speech API)
+              </Label>
+            </div>
+
+            {aiError && (
+              <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                {aiError}
+              </p>
+            )}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">
+                      Offline Speech-to-Text (Whisper Tiny)
+                    </p>
+                    <p className="text-xs text-muted-foreground">~40 MB quantized ONNX · Cached offline</p>
+                  </div>
+                  {sttReady && <Badge variant="paid">Ready</Badge>}
+                </div>
+                {(sttLoading || sttProgress > 0) && (
+                  <Progress value={sttProgress} className="h-2" />
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={sttLoading}
+                  onClick={handleDownloadStt}
+                  className="w-full"
+                >
+                  {sttLoading ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Mic className="h-3.5 w-3.5" />
+                  )}
+                  {sttLoading
+                    ? `Downloading… ${sttProgress}%`
+                    : sttReady
+                    ? 'Cached & Ready Offline'
+                    : 'Download Offline STT (~40 MB)'}
+                </Button>
+              </div>
+
+              <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">
+                      Offline Edge LLM (SmolLM2-360M)
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      ~250 MB quantized q4 · Handles complex voice phrases offline
+                    </p>
+                  </div>
+                  {llmReady && <Badge variant="paid">Ready</Badge>}
+                </div>
+                {(llmLoading || llmProgress > 0) && (
+                  <Progress value={llmProgress} className="h-2" />
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={llmLoading}
+                  onClick={handleDownloadLlm}
+                  className="w-full"
+                >
+                  {llmLoading ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Cpu className="h-3.5 w-3.5" />
+                  )}
+                  {llmLoading
+                    ? `Downloading… ${llmProgress}%`
+                    : llmReady
+                    ? 'Cached & Ready Offline'
+                    : 'Download Offline Edge LLM (~250 MB)'}
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>

@@ -209,6 +209,7 @@ export interface UserSettings {
   emailRemindersEnabled?: boolean; // default true
   remindDaysBefore?: number; // default 1 (0 = on due date, 1 = 1 day before, etc.)
   browserNotificationsEnabled?: boolean;
+  preferOfflineStt?: boolean;
   reminderNotes?: ReminderNote[];
 }
 

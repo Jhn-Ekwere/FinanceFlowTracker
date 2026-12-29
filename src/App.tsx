@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Loader2, Wallet } from 'lucide-react';
+import { VoiceAssistantDialog } from '@/components/ai/VoiceAssistantDialog';
 import { AuthScreen } from '@/components/auth/AuthScreen';
 import { AppShell } from '@/components/layout/AppShell';
 import { Card, CardContent } from '@/components/ui/card';
@@ -49,6 +50,7 @@ function PageLoadingSkeleton() {
 export default function App() {
   const [section, setSection] = useState<NavSection>('dashboard');
   const [openCreateBudgetModal, setOpenCreateBudgetModal] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
 
   const {
     authChecking,
@@ -62,6 +64,7 @@ export default function App() {
     markNotificationRead,
     markAllNotificationsRead,
     sendDueEmailNow,
+    executeVoiceAction,
     toast,
     signIn,
     signUp,
@@ -151,6 +154,7 @@ export default function App() {
       onMarkAllNotificationsRead={markAllNotificationsRead}
       reminderNotes={settings.reminderNotes || []}
       onUpdateReminderNotes={(reminderNotes) => updateSettings({ reminderNotes })}
+      onOpenVoiceAssistant={() => setVoiceOpen(true)}
       onSignOut={signOut}
       toast={toast}
     >
@@ -241,6 +245,19 @@ export default function App() {
           )}
         </>
       )}
+
+      <VoiceAssistantDialog
+        open={voiceOpen}
+        onClose={() => setVoiceOpen(false)}
+        expenseNames={
+          activeBudget?.essentialExpenses?.map((e) => e.name) ||
+          meta.activeExpenseNames ||
+          []
+        }
+        currency={activeBudget?.currency || settings.defaultCurrency}
+        preferOfflineStt={settings.preferOfflineStt}
+        onExecuteAction={executeVoiceAction}
+      />
     </AppShell>
   );
 }

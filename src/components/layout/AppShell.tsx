@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Mic,
   PiggyBank,
   Plus,
   Receipt,
@@ -56,6 +57,7 @@ interface AppShellProps {
   onMarkAllNotificationsRead: () => void;
   reminderNotes: ReminderNote[];
   onUpdateReminderNotes: (notes: ReminderNote[]) => void;
+  onOpenVoiceAssistant: () => void;
   onSignOut: () => void;
   toast: string | null;
   children: React.ReactNode;
@@ -95,6 +97,7 @@ export function AppShell({
   onMarkAllNotificationsRead,
   reminderNotes,
   onUpdateReminderNotes,
+  onOpenVoiceAssistant,
   onSignOut,
   toast,
   children,
@@ -283,6 +286,18 @@ export function AppShell({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              {/* Voice & Offline Edge AI Assistant */}
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={onOpenVoiceAssistant}
+                title="Voice Finance Assistant (Offline Edge AI)"
+                aria-label="Open Voice Finance Assistant"
+                className="border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100/80 hover:text-emerald-800"
+              >
+                <Mic className="h-4 w-4" />
+              </Button>
+
               {/* Gentle Reminder Note Popover */}
               <Popover open={notesOpen} onOpenChange={setNotesOpen}>
                 <PopoverTrigger asChild>
