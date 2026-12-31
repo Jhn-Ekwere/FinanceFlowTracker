@@ -88,8 +88,11 @@ export function VoiceAssistantDialog({
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
 
-  const stopWebSpeechRef = useRef<(() => void) | null>(null);
-  const offlineRecorderRef = useRef<{ stop: () => Promise<Float32Array> } | null>(null);
+  const webSpeechRef = useRef<{ stop: () => void; abort: () => void } | null>(null);
+  const offlineRecorderRef = useRef<{
+    stop: () => Promise<Float32Array>;
+    cancel: () => void;
+  } | null>(null);
 
   useEffect(() => {
     const onOnline = () => setIsOffline(false);
@@ -104,10 +107,18 @@ export function VoiceAssistantDialog({
 
   useEffect(() => {
     if (!open) {
-      stopWebSpeechRef.current?.();
-      stopWebSpeechRef.current = null;
+      webSpeechRef.current?.abort();
+      webSpeechRef.current = null;
+      offlineRecorderRef.current?.cancel();
+      offlineRecorderRef.current = null;
       setListening(false);
     }
+    return () => {
+      webSpeechRef.current?.abort();
+      webSpeechRef.current = null;
+      offlineRecorderRef.current?.cancel();
+      offlineRecorderRef.current = null;
+    };
   }, [open]);
 
   const runParse = async (textToParse: string, forceEdgeLlm = false) => {
@@ -168,16 +179,17 @@ export function VoiceAssistantDialog({
 
     if (listening) {
       setListening(false);
-      if (stopWebSpeechRef.current) {
-        stopWebSpeechRef.current();
-        stopWebSpeechRef.current = null;
+      if (webSpeechRef.current) {
+        webSpeechRef.current.stop();
+        webSpeechRef.current = null;
         return;
       }
       if (offlineRecorderRef.current) {
+        const activeRecorder = offlineRecorderRef.current;
+        offlineRecorderRef.current = null;
         setTranscribing(true);
         try {
-          const audio = await offlineRecorderRef.current.stop();
-          offlineRecorderRef.current = null;
+          const audio = await activeRecorder.stop();
           const text = await edgeAiClient.transcribeOffline(audio);
           setTranscript(text);
           if (text) await runParse(text);
@@ -203,21 +215,21 @@ export function VoiceAssistantDialog({
     if (!useOfflineWhisper) {
       setListening(true);
       let latest = '';
-      stopWebSpeechRef.current = startWebSpeechRecognition({
+      webSpeechRef.current = startWebSpeechRecognition({
         onTranscript: (text) => {
           latest = text;
           setTranscript(text);
         },
         onEnd: () => {
           setListening(false);
-          stopWebSpeechRef.current = null;
+          webSpeechRef.current = null;
           if (latest.trim()) {
             void runParse(latest);
           }
         },
         onError: (msg) => {
           setListening(false);
-          stopWebSpeechRef.current = null;
+          webSpeechRef.current = null;
           setError(msg);
         },
       });

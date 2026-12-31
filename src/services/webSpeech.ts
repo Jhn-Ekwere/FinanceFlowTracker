@@ -17,6 +17,7 @@ interface SpeechRecognitionLike {
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
+  abort: () => void;
 }
 
 type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
@@ -94,7 +95,7 @@ export function startWebSpeechRecognition(callbacks: {
   onTranscript: (text: string, isFinal: boolean) => void;
   onEnd: () => void;
   onError: (message: string) => void;
-}): (() => void) | null {
+}): { stop: () => void; abort: () => void } | null {
   const Ctor = getSpeechRecognitionCtor();
   if (!Ctor) return null;
 
@@ -102,6 +103,13 @@ export function startWebSpeechRecognition(callbacks: {
   recognition.lang = (typeof navigator !== 'undefined' && navigator.language) || 'en-US';
   recognition.interimResults = true;
   recognition.continuous = false;
+
+  let ended = false;
+  const finishOnce = () => {
+    if (ended) return;
+    ended = true;
+    callbacks.onEnd();
+  };
 
   recognition.onresult = (event) => {
     let full = '';
@@ -129,19 +137,41 @@ export function startWebSpeechRecognition(callbacks: {
     } else if (event.error !== 'aborted') {
       callbacks.onError(`Speech error: ${event.error}`);
     }
+    finishOnce();
   };
 
   recognition.onend = () => {
-    callbacks.onEnd();
+    finishOnce();
   };
 
   recognition.start();
-  return () => {
-    try {
-      recognition.stop();
-    } catch {
-      // ignore stop errors
-    }
+  return {
+    stop: () => {
+      try {
+        recognition.stop();
+      } catch {
+        // ignore stop errors
+      }
+      // Guarantee mic hardware is released even if browser delays onend
+      setTimeout(() => {
+        if (!ended) {
+          try {
+            recognition.abort();
+          } catch {
+            // ignore
+          }
+          finishOnce();
+        }
+      }, 600);
+    },
+    abort: () => {
+      try {
+        recognition.abort();
+      } catch {
+        // ignore
+      }
+      finishOnce();
+    },
   };
 }
 
@@ -150,10 +180,17 @@ export function startWebSpeechRecognition(callbacks: {
  */
 export async function startOfflineAudioRecorder(): Promise<{
   stop: () => Promise<Float32Array>;
+  cancel: () => void;
 }> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   const chunks: Blob[] = [];
   const recorder = new MediaRecorder(stream);
+
+  const releaseMic = () => {
+    stream.getTracks().forEach((t) => {
+      if (t.readyState !== 'ended') t.stop();
+    });
+  };
 
   recorder.ondataavailable = (e) => {
     if (e.data.size > 0) chunks.push(e.data);
@@ -165,7 +202,7 @@ export async function startOfflineAudioRecorder(): Promise<{
     stop: () =>
       new Promise<Float32Array>((resolve, reject) => {
         recorder.onstop = async () => {
-          stream.getTracks().forEach((t) => t.stop());
+          releaseMic();
           try {
             const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
             const arrayBuffer = await blob.arrayBuffer();
@@ -180,7 +217,26 @@ export async function startOfflineAudioRecorder(): Promise<{
             reject(err instanceof Error ? err : new Error('Failed to decode microphone audio.'));
           }
         };
-        recorder.stop();
+        recorder.onerror = () => {
+          releaseMic();
+          reject(new Error('Audio recording failed.'));
+        };
+        if (recorder.state !== 'inactive') {
+          recorder.stop();
+        } else {
+          releaseMic();
+        }
       }),
+    cancel: () => {
+      try {
+        if (recorder.state !== 'inactive') {
+          recorder.onstop = null;
+          recorder.stop();
+        }
+      } catch {
+        // ignore
+      }
+      releaseMic();
+    },
   };
 }
